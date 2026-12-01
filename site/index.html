@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f1b16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="金价执行助手">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>金价执行助手</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d1b18;--ink2:#5d5952;--ink3:#8d887f;--line:#e7e2d8;--gold:#b8861b;--gold-bg:#f7efdc;--up:#c0392b;--up-bg:#fbeceb;--down:#1e8a5a;--down-bg:#e6f4ec;--blue:#2a6fbf;--blue-bg:#e8f0fa;--r:14px}
+@media (prefers-color-scheme:dark){:root{--bg:#141310;--card:#1e1c18;--ink:#f1ede4;--ink2:#bdb7aa;--ink3:#8a857b;--line:#2f2c26;--gold:#e0b24a;--gold-bg:#2d2618;--up:#ef6b5d;--up-bg:#3a1f1c;--down:#4cc38a;--down-bg:#16301f;--blue:#6aa5ec;--blue-bg:#18263a}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:12px 12px calc(28px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 2px 10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.brand{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink2)}
+.brand b{color:var(--gold);font-size:15px}
+.px{display:flex;align-items:baseline;gap:10px;margin-top:4px;flex-wrap:wrap}
+.px .v{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.px .u{font-size:13px;color:var(--ink3)}
+.chg.up{color:var(--up)}.chg.dn{color:var(--down)}
+.est{font-size:12px;color:var(--ink3)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 14px 12px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.card h2 small{font-weight:400;color:var(--ink3);font-size:12px}
+.chip{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--gold-bg);color:var(--gold);font-weight:500}
+.chip.up{background:var(--up-bg);color:var(--up)}.chip.dn{background:var(--down-bg);color:var(--down)}.chip.blue{background:var(--blue-bg);color:var(--blue)}.chip.gray{background:var(--line);color:var(--ink2)}
+.act{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.act>div{border:1px solid var(--line);border-radius:12px;padding:10px}
+.act .k{font-size:12px;color:var(--ink3)}.act .a{font-size:16px;font-weight:600;margin:2px 0}.act .p{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--gold)}
+.why{font-size:12px;color:var(--ink2);margin-top:6px;line-height:1.5}
+.muted{color:var(--ink3);font-size:12px}
+.bar{position:relative;height:22px;border-radius:6px;background:var(--line);margin:8px 0 4px}
+.bar .r95{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--gold-bg)}
+.bar .r68{position:absolute;top:3px;bottom:3px;border-radius:5px;background:var(--gold);opacity:.55}
+.bar .now{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.bar .lim{position:absolute;top:-6px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:7px solid var(--blue);transform:translateX(-5px)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.row:first-child{border-top:none}
+.row .l{color:var(--ink)}.row .r{color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums}
+.steps{display:flex;gap:4px;margin:6px 0}
+.steps span{flex:1;text-align:center;font-size:11px;padding:4px 0;border-radius:6px;background:var(--line);color:var(--ink3)}
+.steps span.on.up{background:var(--up-bg);color:var(--up)}.steps span.on.dn{background:var(--down-bg);color:var(--down)}
+.flow{display:flex;gap:4px;margin:4px 0 8px}.flow span{flex:1;text-align:center;font-size:12px;padding:5px 0;border-radius:8px;border:1px solid var(--line);color:var(--ink3)}
+.flow span.on{border-color:var(--gold);background:var(--gold-bg);color:var(--gold);font-weight:600}
+.need{font-size:13px;margin:3px 0}.need .ok{color:var(--down)}.need .no{color:var(--up)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-top:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--ink3);font-weight:400;font-size:12px;border-top:none}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+details{margin-top:6px}summary{cursor:pointer;color:var(--blue);font-size:13px;list-style:none}summary::-webkit-details-marker{display:none}
+.senti{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:6px 0}
+.senti i{display:block}
+.attr .b{height:8px;border-radius:4px;display:inline-block;vertical-align:middle}
+svg text{font-size:10px;fill:var(--ink3)}
+.lock{position:relative}.lock .mask{position:absolute;inset:0;background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(3px);border-radius:var(--r);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px}
+button{font:inherit;border:1px solid var(--gold);background:var(--gold);color:#fff;border-radius:10px;padding:8px 16px;font-weight:600}
+button.ghost{background:transparent;color:var(--gold)}
+.foot{font-size:12px;color:var(--ink3);line-height:1.6;padding:4px 2px}
+.err{font-size:12px;color:var(--up);background:var(--up-bg);border-radius:10px;padding:8px 10px;margin-bottom:12px;display:none}
+#pay{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><b id="siteName">金价执行助手</b><span id="asof">加载中…</span></div>
+  <div class="px"><span class="v" id="px">—</span><span class="u">元/克 · 上金所 Au99.99</span><span class="chg" id="chg"></span></div>
+  <div class="est" id="est"></div>
+</header>
+<div class="err" id="err"></div>
+
+<section class="card" data-sec="action">
+  <h2>今天怎么做 <span class="chip" id="regime">—</span></h2>
+  <div class="act">
+    <div><div class="k">要买</div><div class="a" id="buyA">—</div><div class="p" id="buyP"></div><div class="why" id="buyW"></div></div>
+    <div><div class="k">要卖</div><div class="a" id="sellA">—</div><div class="p" id="sellP"></div><div class="why" id="sellW"></div></div>
+  </div>
+  <div class="muted" style="margin-top:8px">按"5 个交易日内必须完成"的历史回测。未计点差、手续费，现货实际成交价会有差异。</div>
+</section>
+
+<section class="card" data-sec="band">
+  <h2>价格区间 <small>以昨日收盘为中心，不预测方向</small></h2>
+  <div id="bands"></div>
+</section>
+
+<section class="card" data-sec="events">
+  <h2>未来 10 个交易日 <small>波动倍数来自回测</small></h2>
+  <div id="events"></div>
+  <details><summary>美联储会议定价（FedWatch 口径） ›</summary><div id="fed" style="margin-top:8px"></div></details>
+</section>
+
+<section class="card" data-sec="inventory">
+  <h2>库存水位 <span class="chip" id="invLv">—</span></h2>
+  <div class="why" id="invWhy" style="margin-top:0"></div>
+  <div class="flow" id="flow"></div>
+  <div id="need"></div>
+  <div class="muted" id="entryStat"></div>
+  <div style="margin-top:10px" class="muted">形位势五步（日线 / 上一根周线）</div>
+  <div class="steps" id="stD"></div><div class="steps" id="stW"></div>
+</section>
+
+<section class="card" data-sec="views">
+  <h2>机构观点 <small id="viewsAsof"></small></h2>
+  <div id="senti"></div>
+  <details><summary>期货公司当日观点明细 ›</summary><div id="sentiItems" style="margin-top:6px"></div></details>
+  <div style="margin-top:12px" class="muted">国际投行（美元/盎司）</div>
+  <table id="banks"></table>
+  <div class="why" id="consensus"></div>
+</section>
+
+<section class="card" data-sec="attribution">
+  <h2>今日归因 <small>为什么涨跌</small></h2>
+  <div id="attr"></div>
+</section>
+
+<section class="card" data-sec="chart">
+  <h2>近 6 个月 Au99.99 <small>实线收盘 · 虚线 50 日线</small></h2>
+  <div id="chart"></div>
+</section>
+
+<section class="card" id="pay">
+  <h2>开通会员</h2>
+  <div id="plans"></div>
+  <div class="muted" id="payMsg" style="margin-top:8px"></div>
+</section>
+
+<div class="foot" id="disc"></div>
+<div class="foot">添加到手机桌面：微信内点右上角"…"选择"在浏览器打开"，再用浏览器的"添加到主屏幕"。</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const f1=x=>x==null||!isFinite(x)?'—':(Math.round(x*10)/10).toFixed(1);
+const f0=x=>x==null||!isFinite(x)?'—':Math.round(x).toLocaleString('en-US');
+const pct=(x,d=2)=>x==null||!isFinite(x)?'—':(x>0?'+':'')+x.toFixed(d)+'%';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------- 会员接口（支付待接入：微信支付 / 支付宝） ----------
+// 后台约定（见 README）：POST {endpoint}/order {plan,channel} → {orderId,qrUrl|payUrl}
+//                       GET  {endpoint}/order/{id}       → {paid,token,expires}
+//                       POST {endpoint}/verify {token}    → {valid,expires}
+const Member={
+  token:()=>{try{return localStorage.getItem('ga_token')}catch(e){return null}},
+  async valid(pw){
+    if(!pw||!pw.enabled) return true;
+    const t=this.token(); if(!t||!pw.endpoint) return false;
+    try{const r=await fetch(pw.endpoint+'/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t})});const j=await r.json();return !!j.valid}catch(e){return false}
+  },
+  async order(pw,plan,channel){
+    if(!pw.endpoint){$('payMsg').textContent='支付通道正在接入，暂请联系客服开通。';return}
+    try{const r=await fetch(pw.endpoint+'/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan,channel})});const j=await r.json();
+      if(j.payUrl) location.href=j.payUrl; else if(j.qrUrl) $('payMsg').innerHTML=`请用${channel==='wechat'?'微信':'支付宝'}扫码：<br><img alt="支付二维码" style="width:180px;margin-top:6px" src="${esc(j.qrUrl)}">`;
+      this.poll(pw,j.orderId);}catch(e){$('payMsg').textContent='下单失败，请稍后再试。'}
+  },
+  poll(pw,id){let n=0;const t=setInterval(async()=>{n++;try{const j=await (await fetch(pw.endpoint+'/order/'+encodeURIComponent(id))).json();if(j.paid){clearInterval(t);localStorage.setItem('ga_token',j.token);location.reload()}}catch(e){} if(n>100)clearInterval(t)},3000)}
+};
+
+function lockSections(v){
+  const free=new Set(v.paywall.freeSections||[]);
+  document.querySelectorAll('section[data-sec]').forEach(s=>{ if(free.has(s.dataset.sec)||s.querySelector('.mask')) return; s.classList.add('lock');
+    const m=document.createElement('div');m.className='mask';m.innerHTML='<div style="font-weight:600">会员内容</div><div class="muted">开通后查看库存水位、机构观点与归因</div><button>开通会员</button>';
+    m.querySelector('button').onclick=()=>{$('pay').scrollIntoView({behavior:'smooth'})};s.appendChild(m);});
+  $('pay').style.display='block';
+  $('plans').innerHTML=(v.paywall.plans||[]).map(p=>`<div class="row"><span class="l">${esc(p.name)}（${p.days} 天）</span><span class="r">${p.price?'¥'+p.price:'价格待定'} <button class="ghost" data-p="${esc(p.id)}" data-c="wechat">微信</button> <button class="ghost" data-p="${esc(p.id)}" data-c="alipay">支付宝</button></span></div>`).join('');
+  $('plans').querySelectorAll('button').forEach(b=>b.onclick=()=>Member.order(v.paywall,b.dataset.p,b.dataset.c));
+}
+
+// ---------- 渲染 ----------
+function bandHTML(b,label,price,limit){
+  const lo=b.lo95,hi=b.hi95,span=hi-lo,pos=x=>((x-lo)/span*100).toFixed(1)+'%';
+  return `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${label}${b.eventWidened?' <span class="chip blue">含事件，已放宽</span>':''}</span><span class="muted">约 68%：<b style="color:var(--ink)">${f1(b.lo68)} – ${f1(b.hi68)}</b></span></div>
+  <div class="bar"><div class="r95" style="left:0;right:0"></div><div class="r68" style="left:${pos(b.lo68)};width:${((b.hi68-b.lo68)/span*100).toFixed(1)}%"></div><div class="now" style="left:${pos(price)}"></div>${limit&&limit>lo&&limit<hi?`<div class="lim" style="left:${pos(limit)}" title="挂单价"></div>`:''}</div>
+  <div class="ends"><span>${f1(lo)}</span><span class="muted">约 95% 区间</span><span>${f1(hi)}</span></div></div>`;
+}
+
+function chartSVG(h){
+  const W=520,H=170,pl=34,pr=6,pt=8,pb=18;const xs=h.map((_,i)=>pl+(W-pl-pr)*i/(h.length-1));
+  const vals=h.flatMap(x=>[x.c,x.m50]).filter(isFinite);const mn=Math.min(...vals),mx=Math.max(...vals);const y=v=>pt+(H-pt-pb)*(1-(v-mn)/(mx-mn||1));
+  const line=k=>h.map((x,i)=>isFinite(x[k])?`${i?'L':'M'}${xs[i].toFixed(1)},${y(x[k]).toFixed(1)}`:'').join('');
+  const ticks=[mn,(mn+mx)/2,mx].map(v=>`<text x="0" y="${y(v)+3}">${f0(v)}</text><line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>`).join('');
+  const lbl=[0,Math.floor(h.length/2),h.length-1].map(i=>`<text x="${xs[i]}" y="${H-4}" text-anchor="${i?i===h.length-1?'end':'middle':'start'}">${h[i].d.slice(5)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="近6个月Au99.99收盘价与50日线">${ticks}${lbl}<path d="${line('m50')}" fill="none" stroke="var(--ink3)" stroke-width="1.2" stroke-dasharray="4 3"/><path d="${line('c')}" fill="none" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+
+function render(v){
+  document.title=v.site.name; $('siteName').textContent=v.site.name;
+  $('asof').textContent=`收盘 ${v.asof.sgeDate} · 更新 ${v.asof.generatedBJ}`;
+  $('px').textContent=f1(v.price.sge); const c=$('chg'); c.textContent=pct(v.price.chgPct); c.className='chg '+(v.price.chgPct>=0?'up':'dn');
+  if(v.price.est){const t=new Date(v.price.est.time);$('est').textContent=`盘中估算 ≈ ${f1(v.price.est.price)} 元/克（期金 ${f0(v.price.est.gcLive)} × 汇率 ${v.price.est.fxLive.toFixed(4)} + 溢价 ${f1(v.price.est.premium)}，${t.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}）`}
+  if(v.asof.errors&&v.asof.errors.length){const e=$('err');e.style.display='block';e.textContent='部分数据未更新：'+v.asof.errors.slice(0,3).join('；')}
+
+  const a=v.action,up=v.price.gapPct>0; $('regime').textContent=a.regime; $('regime').className='chip '+(up?'up':'dn');
+  $('buyA').textContent=a.buy.action; $('buyP').textContent=a.buy.price?f1(a.buy.price):''; $('buyW').textContent=a.buy.why;
+  $('sellA').textContent=a.sell.action; $('sellP').textContent=a.sell.price?f1(a.sell.price):''; $('sellW').textContent=a.sell.why;
+
+  $('bands').innerHTML=bandHTML(v.band.d5,'5 个交易日',v.price.sge,a.buy.price||a.sell.price)+bandHTML(v.band.d20,'20 个交易日',v.price.sge)+`<div class="muted">历史校准：5 日约 68% 区间实际覆盖 ${v.band.cover.d5}，20 日 ${v.band.cover.d20}。年化波动 ${(v.price.sigma*100).toFixed(0)}%。</div>`;
+
+  $('events').innerHTML=(v.events.length?v.events.map(e=>`<div class="row"><span class="l">${esc(e.name)}<br><span class="muted">${esc(e.usDate)} 美东 · 北京 ${esc(e.bjTime)}</span></span><span class="r">反应看 ${esc((e.reactDay||'').slice(5))}<br>${e.mult>1?`<span class="chip blue">波动 ×${e.mult}</span>`:'<span class="muted">未回测</span>'}</span></div>`).join(''):'<div class="muted">未来 10 个交易日无已登记的重大事件。</div>')
+    +(v.events.some(e=>e.inWindow5&&e.mult>1)?'<div class="why">5 日内有重大事件：大额买卖建议拆两半，事件前一半，反应日后一半。</div>':'');
+  const fed=v.fed;
+  $('fed').innerHTML=fed.meetings&&fed.meetings.length?`<div class="muted">当前目标区间 ${fed.target[0].toFixed(2)}–${fed.target[1].toFixed(2)}%，EFFR ${fed.effr?fed.effr.rate:'—'}%；2 年期美债 ${fed.y2!=null?fed.y2.toFixed(2)+'%':'—'}（${fed.y2chgBp!=null?(fed.y2chgBp>0?'+':'')+fed.y2chgBp.toFixed(0)+'bp':'—'}）</div><table><tr><th>会议</th><th>最可能区间</th><th class="num">概率</th><th class="num">累计</th></tr>${fed.meetings.map(m=>{const top=[...m.dist].sort((x,y)=>y.p-x.p)[0];return `<tr><td>${m.date.slice(2)}</td><td>${top?top.range:'—'}</td><td class="num">${top?(top.p*100).toFixed(0)+'%':'—'}</td><td class="num">${m.cumBp>0?'+':''}${m.cumBp.toFixed(0)}bp</td></tr>`}).join('')}</table><div class="muted">由 CBOT 联邦基金期货按 CME 方法推算，与 FedWatch 同源，可能有几个百分点差异。</div>`:'<div class="muted">暂无数据</div>';
+
+  const inv=v.inventory,en=v.entry; $('invLv').textContent=inv.level; $('invLv').className='chip '+(inv.level.includes('偏多')?'up':inv.level==='偏轻'?'dn':'gray');
+  $('invWhy').textContent=inv.why;
+  $('flow').innerHTML=['等待','接近','触发','持有'].map(s=>`<span class="${s===en.state?'on':''}">${s}</span>`).join('');
+  $('need').innerHTML=en.need.map(x=>`<div class="need"><span class="${x.ok?'ok':'no'}">${x.ok?'✓':'✗'}</span> ${esc(x.text)}</div>`).join('');
+  $('entryStat').textContent=`历史 ${en.stats.n} 次触发：60 日后上涨 ${en.stats.up60}，120 日后 ${en.stats.up120}。${en.stats.note}。${en.lastTrigger?'最近一次触发 '+en.lastTrigger+'。':''}`;
+  const stp=(k)=>v.steps.names.map((nm,i)=>`<span class="${Math.abs(k)>i?'on '+(k>0?'up':'dn'):''}">${k<0?'空':'多'}${nm}</span>`).join('');
+  $('stD').innerHTML=stp(v.steps.d); $('stW').innerHTML=stp(v.steps.w);
+
+  const s=v.sentiment; $('viewsAsof').textContent='更新 '+(v.views.asof||'');
+  if(s){const w=x=>(x/s.n*100).toFixed(1)+'%';$('senti').innerHTML=`<div style="display:flex;justify-content:space-between;font-size:13px"><span>期货公司 ${s.n} 家（交易可查 AI 研报）</span><span><span style="color:var(--up)">多 ${s.bull}</span> · <span class="muted">震荡 ${s.side}</span> · <span style="color:var(--down)">空 ${s.bear}</span></span></div><div class="senti"><i style="width:${w(s.bull)};background:var(--up)"></i><i style="width:${w(s.side)};background:var(--line)"></i><i style="width:${w(s.bear)};background:var(--down)"></i></div><div class="why">${esc(s.read)}</div>`;
+    $('sentiItems').innerHTML=s.items.map(x=>`<div class="row"><span class="l" style="font-size:13px"><b>${esc(x.org)}</b> <span class="chip ${x.view>0?'up':x.view<0?'dn':'gray'}">${x.view>0?'看多':x.view<0?'看空':'震荡'}</span><br><span class="muted">${esc((x.reason||'').slice(0,90))}${(x.reason||'').length>90?'…':''}</span></span><span class="r muted">${esc((x.date||'').slice(5))}</span></div>`).join('');}
+  else $('senti').innerHTML='<div class="muted">今日未取到期货公司观点。</div>';
+  $('banks').innerHTML='<tr><th>机构</th><th>目标</th><th>方向</th></tr>'+v.views.banks.map(b=>`<tr><td>${esc(b.org)}<br><span class="muted">${esc(b.date)}</span></td><td>${esc(b.target)}</td><td>${esc(b.dir)}</td></tr>`).join('');
+  $('consensus').textContent=v.views.consensus||'';
+
+  const at=v.attribution;let ah='';
+  if(at.cny){const c=at.cny,mx=Math.max(Math.abs(c.usdGoldPct),Math.abs(c.fxPct),Math.abs(c.premiumPct),0.01);const br=(n,x)=>`<div class="row"><span class="l">${n}</span><span class="r"><span class="b" style="width:${(Math.abs(x)/mx*60).toFixed(0)}px;background:${x>=0?'var(--up)':'var(--down)'}"></span> ${pct(x)}</span></div>`;
+    ah+=`<div class="muted">人民币金价 ${pct(c.totalPct)} =</div>${br('美元金价',c.usdGoldPct)}${br('人民币汇率',c.fxPct)}${br('国内溢价变化',c.premiumPct)}<div class="muted">当前溢价约 ${f1(c.premiumYuan)} 元/克（${esc(c.premiumNote)}）</div>`;}
+  if(at.usd){const u=at.usd.today;ah+=`<div class="muted" style="margin-top:10px">美元金价 ${pct(u.total)}（${esc(at.usd.date)}）中：实际利率 ${u.dReal>0?'+':''}${u.dReal.toFixed(0)}bp 贡献 ${pct(u.real)}，美元指数 ${pct(u.dDxy)} 贡献 ${pct(u.dxy)}，其他（避险、资金、央行等）${pct(u.other)}。</div><div class="muted">实际利率和美元合计只能解释金价日波动的约 15–20%，归因用于理解原因，不作预测。</div>`;}
+  $('attr').innerHTML=ah||'<div class="muted">暂无</div>';
+  $('chart').innerHTML=chartSVG(v.history);
+  $('disc').textContent=v.site.disclaimer;
+  if(v.paywall.enabled) Member.valid(v.paywall).then(ok=>{if(!ok)lockSections(v)});
+}
+
+async function load(){
+  try{const v=window.__DATA__||await (await fetch('data/latest.json?t='+Date.now(),{cache:'no-store'})).json();render(v)}
+  catch(e){const el=$('err');el.style.display='block';el.textContent='数据加载失败，请稍后下拉刷新。'}
+}
+load();
+if(!window.__DATA__){setInterval(()=>{if(document.visibilityState==='visible')load()},10*60*1000);if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
