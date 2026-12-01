@@ -1,0 +1,61 @@
+name: 金价执行助手
+
+on:
+  schedule:
+    - cron: "30 23 * * 0-5"   # 北京 07:30（周一至周六），美盘收盘后
+    - cron: "45 7 * * 1-5"    # 北京 15:45，上金所日盘收盘后
+    - cron: "15 13-21 * * 1-5" # 北京 21:15–05:15 每小时，美盘时段利率预期监测
+  repository_dispatch:
+    types: [refresh]           # 外部定时（如 cron-job.org）触发，避免 GitHub 定时排队延迟
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "auto=有变化才推；brief=推一份日报；test=推测试消息"
+        default: auto
+        type: choice
+        options: [auto, brief, test]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: gold-assistant
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 取数、计算、推送
+        env:
+          MODE: ${{ github.event.inputs.mode || 'auto' }}
+          SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          PUSHPLUS_TOPIC: ${{ secrets.PUSHPLUS_TOPIC }}
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
+        run: node pipeline/build.mjs
+      - name: 保存数据与状态
+        run: |
+          git config user.name "gold-assistant"
+          git config user.email "gold-assistant@users.noreply.github.com"
+          git add data site/data
+          git diff --cached --quiet || git commit -m "数据更新 $(date -u +%F_%H%M)"
+          git pull --rebase --autostash && git push
+      - name: 复制核心模块到网站
+        run: cp core/gold_core.js site/gold_core.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
