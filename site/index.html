@@ -53,7 +53,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
 details{margin-top:6px}summary{cursor:pointer;color:var(--blue);font-size:13px;list-style:none}summary::-webkit-details-marker{display:none}
 .senti{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:6px 0}
 .senti i{display:block}
-.attr .b{height:8px;border-radius:4px;display:inline-block;vertical-align:middle}
+.prem .b{height:8px;border-radius:4px;display:inline-block;vertical-align:middle}
 svg text{font-size:10px;fill:var(--ink3)}
 .lock{position:relative}.lock .mask{position:absolute;inset:0;background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(3px);border-radius:var(--r);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px}
 button{font:inherit;border:1px solid var(--gold);background:var(--gold);color:#fff;border-radius:10px;padding:8px 16px;font-weight:600}
@@ -133,8 +133,8 @@ details.card>.body{padding:0 14px 12px}
   <div class="why" id="consensus"></div>
 </div></details>
 
-<details class="card" data-sec="attribution"><summary><span class="t">今日归因</span><span class="s" id="sum-attribution"></span></summary><div class="body">
-  <div id="attr"></div>
+<details class="card" data-sec="premium"><summary><span class="t">国内升贴水</span><span class="s" id="sum-premium"></span></summary><div class="body">
+  <div id="prem" class="prem"></div>
 </div></details>
 
 <details class="card" data-sec="chart"><summary><span class="t">近 6 个月走势</span><span class="s" id="sum-chart"></span></summary><div class="body">
@@ -182,7 +182,7 @@ const Member={
 function lockSections(v){
   const free=new Set(v.paywall.freeSections||[]);
   document.querySelectorAll('[data-sec]').forEach(s=>{ if(free.has(s.dataset.sec)||s.querySelector('.mask')) return; s.classList.add('lock');
-    const m=document.createElement('div');m.className='mask';m.innerHTML='<div style="font-weight:600">会员内容</div><div class="muted">开通后查看库存水位、机构观点与归因</div><button>开通会员</button>';
+    const m=document.createElement('div');m.className='mask';m.innerHTML='<div style="font-weight:600">会员内容</div><div class="muted">开通后查看库存水位、机构观点与升贴水</div><button>开通会员</button>';
     m.querySelector('button').onclick=()=>{$('pay').scrollIntoView({behavior:'smooth'})};s.appendChild(m);});
   $('pay').style.display='block';
   $('plans').innerHTML=(v.paywall.plans||[]).map(p=>`<div class="row"><span class="l">${esc(p.name)}（${p.days} 天）</span><span class="r">${p.price?'¥'+p.price:'价格待定'} <button class="ghost" data-p="${esc(p.id)}" data-c="wechat">微信</button> <button class="ghost" data-p="${esc(p.id)}" data-c="alipay">支付宝</button></span></div>`).join('');
@@ -210,7 +210,7 @@ function render(v){
   document.title=v.site.name; $('siteName').textContent=v.site.name;
   $('asof').textContent=`收盘 ${v.asof.sgeDate} · 更新 ${v.asof.generatedBJ}`;
   $('px').textContent=f1(v.price.sge); const c=$('chg'); c.textContent=pct(v.price.chgPct); c.className='chg '+(v.price.chgPct>=0?'up':'dn');
-  if(v.price.est){const t=new Date(v.price.est.time);$('est').textContent=`盘中估算 ≈ ${f1(v.price.est.price)} 元/克（期金 ${f0(v.price.est.gcLive)} × 汇率 ${v.price.est.fxLive.toFixed(4)} + 溢价 ${f1(v.price.est.premium)}，${t.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}）`}
+  if(v.price.est){const t=new Date(v.price.est.time);$('est').textContent=`盘中估算 ≈ ${f1(v.price.est.price)} 元/克（国际现货 × 汇率 ${v.price.est.fxLive.toFixed(4)} + 升贴水 ${f1(v.price.est.premium)}，${t.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}）`}
   if(v.asof.errors&&v.asof.errors.length){const e=$('err');e.style.display='block';e.textContent='部分数据未更新：'+v.asof.errors.slice(0,3).join('；')}
 
   const a=v.action,up=v.price.gapPct>0; $('regime').textContent=a.regime; $('regime').className='chip '+(up?'up':'dn');
@@ -239,11 +239,18 @@ function render(v){
   $('banks').innerHTML='<tr><th>机构</th><th>目标</th><th>方向</th></tr>'+v.views.banks.map(b=>`<tr><td>${esc(b.org)}<br><span class="muted">${esc(b.date)}</span></td><td>${esc(b.target)}</td><td>${esc(b.dir)}</td></tr>`).join('');
   $('consensus').textContent=v.views.consensus||'';
 
-  const at=v.attribution;let ah='';
-  if(at.cny){const c=at.cny,mx=Math.max(Math.abs(c.usdGoldPct),Math.abs(c.fxPct),Math.abs(c.premiumPct),0.01);const br=(n,x)=>`<div class="row"><span class="l">${n}</span><span class="r"><span class="b" style="width:${(Math.abs(x)/mx*60).toFixed(0)}px;background:${x>=0?'var(--up)':'var(--down)'}"></span> ${pct(x)}</span></div>`;
-    ah+=`<div class="muted">人民币金价 ${pct(c.totalPct)} =</div>${br('美元金价',c.usdGoldPct)}${br('人民币汇率',c.fxPct)}${br('国内溢价变化',c.premiumPct)}<div class="muted">当前溢价约 ${f1(c.premiumYuan)} 元/克（${esc(c.premiumNote)}）</div>`;}
-  if(at.usd){const u=at.usd.today;ah+=`<div class="muted" style="margin-top:10px">美元金价 ${pct(u.total)}（${esc(at.usd.date)}）中：实际利率 ${u.dReal>0?'+':''}${u.dReal.toFixed(0)}bp 贡献 ${pct(u.real)}，美元指数 ${pct(u.dDxy)} 贡献 ${pct(u.dxy)}，其他（避险、资金、央行等）${pct(u.other)}。</div><div class="muted">实际利率和美元合计只能解释金价日波动的约 15–20%，归因用于理解原因，不作预测。</div>`;}
-  $('attr').innerHTML=ah||'<div class="muted">暂无</div>';
+  const pm=v.premium;const sg=x=>(x>=0?'升水 +':'贴水 ')+f1(x);
+  if(pm){const c=pm.change,mx=Math.max(Math.abs(c.usdGoldPct),Math.abs(c.fxPct),Math.abs(c.premiumPct),0.01);const br=(n,x)=>`<div class="row"><span class="l">${n}</span><span class="r"><span class="b" style="width:${(Math.abs(x)/mx*60).toFixed(0)}px;background:${x>=0?'var(--up)':'var(--down)'}"></span> ${pct(x)}</span></div>`;
+    const pos=Math.max(1,Math.min(99,(pm.value-pm.min)/((pm.max-pm.min)||1)*100));
+    const hs=pm.history,W=520,H=110,pl=30,pt=8,pb=16,vs=hs.map(x=>x.v),mn=Math.min(0,...vs),mxv=Math.max(0,...vs),yy=x=>pt+(H-pt-pb)*(1-(x-mn)/((mxv-mn)||1)),xx=i=>pl+(W-pl-6)*i/((hs.length-1)||1);
+    const svg=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="近半年国内升贴水走势"><line x1="${pl}" x2="${W-6}" y1="${yy(0)}" y2="${yy(0)}" stroke="var(--ink3)" stroke-dasharray="3 3"/><text x="0" y="${yy(0)+3}">0</text><text x="0" y="${yy(mxv)+8}">${f0(mxv)}</text><text x="0" y="${yy(mn)}">${f0(mn)}</text><path d="${hs.map((x,i)=>`${i?'L':'M'}${xx(i).toFixed(1)},${yy(x.v).toFixed(1)}`).join('')}" fill="none" stroke="var(--gold)" stroke-width="2"/><text x="${pl}" y="${H-3}">${hs[0].d.slice(5)}</text><text x="${W-6}" y="${H-3}" text-anchor="end">${hs.at(-1).d.slice(5)}</text></svg>`;
+    $('prem').innerHTML=`<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:24px;font-weight:600;color:${pm.value>=0?'var(--up)':'var(--down)'}">${sg(pm.value)}</span><span class="muted">元/克（${pct(pm.pctOfPrice)}） · ${esc(pm.date)} 午盘</span></div>
+    <div class="why" style="margin-top:2px">${esc(pm.read)}。近 20 日平均 ${sg(pm.avg20)}，近一年在 ${f1(pm.min)} 到 ${f1(pm.max)} 之间，今天处于 ${(pm.rank*100).toFixed(0)}% 分位。</div>
+    <div class="bar" style="height:10px;margin:10px 0 2px"><div class="r95" style="left:0;right:0"></div><div class="now" style="left:${pos.toFixed(1)}%"></div></div><div class="ends"><span>近一年最低 ${f1(pm.min)}</span><span>最高 ${f1(pm.max)}</span></div>
+    <div class="muted" style="margin-top:10px">近半年走势（元/克，0 线以上为升水）</div>${svg}
+    <div class="muted" style="margin-top:8px">上金所午盘基准价 ${f1(pm.pm)} 元 vs 国际现货折算 ${f1(pm.intl)} 元。较上一交易日（${esc(pm.change.date.slice(5))}），人民币金价 ${pct(c.totalPct)} =</div>${br('国际金价',c.usdGoldPct)}${br('人民币汇率',c.fxPct)}${br('升贴水变化',c.premiumPct)}
+    <div class="muted" style="margin-top:6px">${esc(pm.note)}</div>`;}
+  else $('prem').innerHTML='<div class="muted">暂无数据</div>';
   $('chart').innerHTML=chartSVG(v.history);
   $('disc').textContent=v.site.disclaimer;
 
@@ -271,7 +278,7 @@ function render(v){
   $('sum-events').textContent=v.events.length?v.events.slice(0,2).map(e=>`${e.usDate.slice(5)} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':e.name.slice(0,6)}`).join(' · '):'无重大事件';
   $('sum-inventory').textContent=`${lv} · ${en.state}（条件 ${en.need.filter(x=>x.ok).length}/2）`;
   $('sum-views').textContent=s?`期货公司 多${s.bull} 震${s.side} 空${s.bear}`:'—';
-  $('sum-attribution').textContent=at.cny?`人民币 ${pct(at.cny.totalPct)}：美元金价 ${pct(at.cny.usdGoldPct)}、汇率 ${pct(at.cny.fxPct)}`:'—';
+  $('sum-premium').textContent=pm?`${sg(pm.value)} 元/克 · 近一年 ${(pm.rank*100).toFixed(0)}% 分位`:'—';
   $('sum-chart').textContent=`收 ${f1(v.price.sge)} · 50 日线 ${f1(v.price.ma50)}`;
 
   if(v.paywall.enabled) Member.valid(v.paywall).then(ok=>{if(!ok)lockSections(v)});
