@@ -61,6 +61,21 @@ button.ghost{background:transparent;color:var(--gold)}
 .foot{font-size:12px;color:var(--ink3);line-height:1.6;padding:4px 2px}
 .err{font-size:12px;color:var(--up);background:var(--up-bg);border-radius:10px;padding:8px 10px;margin-bottom:12px;display:none}
 #pay{display:none}
+details.card{padding:0;margin-top:0}
+details.card>summary{list-style:none;padding:13px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;color:var(--ink);font-size:15px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary .t{font-weight:600;white-space:nowrap}
+details.card>summary .s{font-size:13px;color:var(--ink2);text-align:right;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.card>summary::after{content:'›';color:var(--ink3);font-size:20px;line-height:1;transition:transform .15s}
+details.card[open]>summary::after{transform:rotate(90deg)}
+details.card>.body{padding:0 14px 12px}
+.concl{border:2px solid var(--gold)}
+.concl .hd{font-size:21px;font-weight:700;margin:2px 0 6px}
+.concl ul{margin:6px 0 0;padding-left:18px}.concl li{margin:5px 0;font-size:15px;line-height:1.55}
+.concl .nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}
+.concl .nums>div{background:var(--gold-bg);border-radius:10px;padding:8px 10px}
+.concl .nums b{display:block;font-size:20px;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.3}
+.sec-title{font-size:12px;color:var(--ink3);margin:4px 2px 8px}
 </style>
 </head>
 <body>
@@ -72,54 +87,60 @@ button.ghost{background:transparent;color:var(--gold)}
 </header>
 <div class="err" id="err"></div>
 
-<section class="card" data-sec="action">
-  <h2>今天怎么做 <span class="chip" id="regime">—</span></h2>
+<section class="card concl" id="concl">
+  <div class="muted" id="conclDate">今日结论</div>
+  <div class="hd" id="conclHd">—</div>
+  <div class="nums"><div><span class="muted">要买</span><b id="cBuy">—</b><span class="muted" id="cBuyS"></span></div><div><span class="muted">要卖</span><b id="cSell">—</b><span class="muted" id="cSellS"></span></div></div>
+  <ul id="conclList"></ul>
+</section>
+<div class="sec-title">依据（点开查看）</div>
+
+<details class="card" data-sec="action"><summary><span class="t">今天怎么做</span><span class="s" id="sum-action"></span></summary><div class="body">
+  <div style="margin-bottom:8px"><span class="chip" id="regime">—</span></div>
   <div class="act">
     <div><div class="k">要买</div><div class="a" id="buyA">—</div><div class="p" id="buyP"></div><div class="why" id="buyW"></div></div>
     <div><div class="k">要卖</div><div class="a" id="sellA">—</div><div class="p" id="sellP"></div><div class="why" id="sellW"></div></div>
   </div>
   <div class="muted" style="margin-top:8px">按"5 个交易日内必须完成"的历史回测。未计点差、手续费，现货实际成交价会有差异。</div>
-</section>
+</div></details>
 
-<section class="card" data-sec="band">
-  <h2>价格区间 <small>以昨日收盘为中心，不预测方向</small></h2>
+<details class="card" data-sec="band"><summary><span class="t">价格区间</span><span class="s" id="sum-band"></span></summary><div class="body">
+  <div class="muted" style="margin-bottom:6px">以最近收盘为中心，不预测方向</div>
   <div id="bands"></div>
-</section>
+</div></details>
 
-<section class="card" data-sec="events">
-  <h2>未来 10 个交易日 <small>波动倍数来自回测</small></h2>
+<details class="card" data-sec="events"><summary><span class="t">近期事件</span><span class="s" id="sum-events"></span></summary><div class="body">
   <div id="events"></div>
   <details><summary>美联储会议定价（FedWatch 口径） ›</summary><div id="fed" style="margin-top:8px"></div></details>
-</section>
+</div></details>
 
-<section class="card" data-sec="inventory">
-  <h2>库存水位 <span class="chip" id="invLv">—</span></h2>
+<details class="card" data-sec="inventory"><summary><span class="t">库存水位</span><span class="s" id="sum-inventory"></span></summary><div class="body">
+  <div style="margin-bottom:6px"><span class="chip" id="invLv">—</span></div>
   <div class="why" id="invWhy" style="margin-top:0"></div>
   <div class="flow" id="flow"></div>
   <div id="need"></div>
   <div class="muted" id="entryStat"></div>
   <div style="margin-top:10px" class="muted">形位势五步（日线 / 上一根周线）</div>
   <div class="steps" id="stD"></div><div class="steps" id="stW"></div>
-</section>
+</div></details>
 
-<section class="card" data-sec="views">
-  <h2>机构观点 <small id="viewsAsof"></small></h2>
+<details class="card" data-sec="views"><summary><span class="t">机构观点</span><span class="s" id="sum-views"></span></summary><div class="body">
+  <div class="muted" id="viewsAsof" style="margin-bottom:6px"></div>
   <div id="senti"></div>
   <details><summary>期货公司当日观点明细 ›</summary><div id="sentiItems" style="margin-top:6px"></div></details>
   <div style="margin-top:12px" class="muted">国际投行（美元/盎司）</div>
   <table id="banks"></table>
   <div class="why" id="consensus"></div>
-</section>
+</div></details>
 
-<section class="card" data-sec="attribution">
-  <h2>今日归因 <small>为什么涨跌</small></h2>
+<details class="card" data-sec="attribution"><summary><span class="t">今日归因</span><span class="s" id="sum-attribution"></span></summary><div class="body">
   <div id="attr"></div>
-</section>
+</div></details>
 
-<section class="card" data-sec="chart">
-  <h2>近 6 个月 Au99.99 <small>实线收盘 · 虚线 50 日线</small></h2>
+<details class="card" data-sec="chart"><summary><span class="t">近 6 个月走势</span><span class="s" id="sum-chart"></span></summary><div class="body">
+  <div class="muted" style="margin-bottom:4px">实线收盘 · 虚线 50 日线</div>
   <div id="chart"></div>
-</section>
+</div></details>
 
 <section class="card" id="pay">
   <h2>开通会员</h2>
@@ -160,7 +181,7 @@ const Member={
 
 function lockSections(v){
   const free=new Set(v.paywall.freeSections||[]);
-  document.querySelectorAll('section[data-sec]').forEach(s=>{ if(free.has(s.dataset.sec)||s.querySelector('.mask')) return; s.classList.add('lock');
+  document.querySelectorAll('[data-sec]').forEach(s=>{ if(free.has(s.dataset.sec)||s.querySelector('.mask')) return; s.classList.add('lock');
     const m=document.createElement('div');m.className='mask';m.innerHTML='<div style="font-weight:600">会员内容</div><div class="muted">开通后查看库存水位、机构观点与归因</div><button>开通会员</button>';
     m.querySelector('button').onclick=()=>{$('pay').scrollIntoView({behavior:'smooth'})};s.appendChild(m);});
   $('pay').style.display='block';
@@ -225,6 +246,34 @@ function render(v){
   $('attr').innerHTML=ah||'<div class="muted">暂无</div>';
   $('chart').innerHTML=chartSVG(v.history);
   $('disc').textContent=v.site.disclaimer;
+
+  // ---------- 今日结论（先给结论，依据折叠在下面） ----------
+  const L=[];const lv=inv.level;
+  const hd=lv==='偏轻'?'库存保持偏轻':lv.includes('偏多')?'库存可以偏多':'库存保持中性';
+  L.push(lv==='偏轻'?'按客户订单需要来买，不提前囤货。':lv.includes('偏多')?'可以适当多备货，回调时补库存。':'正常备货，不追高囤货。');
+  L.push(a.buy.price?`要买：挂 ${f1(a.buy.price)} 左右等 5 天，没成交第 5 天按市价补。`:'要买：直接成交，不要压价等待。');
+  L.push(a.sell.price?`要卖：挂 ${f1(a.sell.price)} 左右等 5 天${a.sell.alt?`（更耐心可挂 ${f1(a.sell.alt)}）`:''}，没成交第 5 天按市价卖。`:'要卖：直接成交，挂高价等待不划算。');
+  const ev=v.events.find(e=>e.inWindow5&&e.mult>1);
+  if(ev) L.push(`${ev.usDate.slice(5)} ${ev.type==='NFP'?'非农':ev.type==='FOMC'?'美联储议息':ev.name}，上金所反应看 ${String(ev.reactDay).slice(5)}：大额买卖拆两半，事件前一半、反应后一半。`);
+  const miss=[];if(!en.trendUp)miss.push(`金价站上 50 日线（约 ${f0(en.ma50)} 元）`);if(!en.rateOK)miss.push('2 年期美债回落、加息预期降温');
+  if(en.state==='等待'||en.state==='接近') L.push(`等页面变成"${en.state==='接近'?'触发':'接近'}"或收到推送，再考虑把库存往上调。还差：${miss.join('、')}。`);
+  else if(en.state==='触发') L.push('库存信号刚触发：可以把库存往上调。');
+  else L.push(`库存信号持有中：金价跌破 50 日线（约 ${f0(en.ma50)} 元）时降回中性。`);
+  $('conclDate').textContent=`今日结论 · ${v.asof.sgeDate} 收盘后`;
+  $('conclHd').textContent=hd;
+  $('cBuy').textContent=a.buy.price?f1(a.buy.price):'立即成交'; $('cBuyS').textContent=a.buy.price?'挂单 5 天':'不压价';
+  $('cSell').textContent=a.sell.price?f1(a.sell.price):'立即成交'; $('cSellS').textContent=a.sell.price?'挂单 5 天':'不挂高';
+  $('conclList').innerHTML=L.map(x=>`<li>${esc(x)}</li>`).join('');
+
+  // ---------- 各项依据的一行摘要 ----------
+  $('sum-action').textContent=`买 ${a.buy.price?'挂 '+f1(a.buy.price):'立即'} · 卖 ${a.sell.price?'挂 '+f1(a.sell.price):'立即'}`;
+  $('sum-band').textContent=`5 日约 68%：${f1(v.band.d5.lo68)}–${f1(v.band.d5.hi68)}`;
+  $('sum-events').textContent=v.events.length?v.events.slice(0,2).map(e=>`${e.usDate.slice(5)} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':e.name.slice(0,6)}`).join(' · '):'无重大事件';
+  $('sum-inventory').textContent=`${lv} · 信号${en.state}（${en.need.filter(x=>x.ok).length}/2）`;
+  $('sum-views').textContent=s?`期货公司 多${s.bull} 震${s.side} 空${s.bear}`:'—';
+  $('sum-attribution').textContent=at.cny?`人民币 ${pct(at.cny.totalPct)}：美元金价 ${pct(at.cny.usdGoldPct)}、汇率 ${pct(at.cny.fxPct)}`:'—';
+  $('sum-chart').textContent=`收 ${f1(v.price.sge)} · 50 日线 ${f1(v.price.ma50)}`;
+
   if(v.paywall.enabled) Member.valid(v.paywall).then(ok=>{if(!ok)lockSections(v)});
 }
 
