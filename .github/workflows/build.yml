@@ -5,6 +5,9 @@ on:
     - cron: "30 23 * * 0-5"   # 北京 07:30（周一至周六），美盘收盘后
     - cron: "45 7 * * 1-5"    # 北京 15:45，上金所日盘收盘后
     - cron: "15 13-21 * * 1-5" # 北京 21:15–05:15 每小时，美盘时段利率预期监测
+  push:
+    branches: [main]
+    paths: ["site/*.html", "site/*.js", "site/*.svg", "site/*.webmanifest", "core/**", "pipeline/**", "config/**", ".github/workflows/**"]
   repository_dispatch:
     types: [refresh]           # 外部定时（如 cron-job.org）触发，避免 GitHub 定时排队延迟
   workflow_dispatch:
