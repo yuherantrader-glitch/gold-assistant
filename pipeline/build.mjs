@@ -88,6 +88,37 @@ async function fredSeries(id, from) {
   if (!m.size) throw new Error('FRED 无数据'); return m;
 }
 
+// 上海金基准价（午盘 wp，北京时间约 14:15 定价）
+async function fetchBench() {
+  const cp = path.join(CACHE, 'sge_bench_pm.json'); const cache = readJ(cp, []);
+  const rows = await safe('上金所基准价', async () => {
+    const j = JSON.parse(await http('https://www.sge.com.cn/graph/DayilyJzj', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', Referer: 'https://www.sge.com.cn/sjzx/jzj' }, body: '' }));
+    return (j.wp || []).map(([t, p]) => ({ d: bjDate.format(new Date(t)), pm: +p })).filter(x => x.pm > 0);
+  }, null);
+  if (rows && rows.length > 200) { writeJ(cp, rows); return rows; }
+  return cache;
+}
+// Yahoo 小时线（近 730 天），返回按时间排序的 [ts秒, open, close]
+async function yahooHourly(sym) {
+  const t = await http(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=730d&interval=60m`);
+  const r = JSON.parse(t).chart.result[0]; const q = r.indicators.quote[0];
+  return r.timestamp.map((ts, i) => [ts, q.open[i], q.close[i]]).filter(x => x[1] != null && x[2] != null);
+}
+// 某一时刻的价格：落在小时线内则在开收之间线性插值，否则取 3 小时内最近一根的收盘
+function priceAt(bars, T) {
+  let lo = 0, hi = bars.length - 1, k = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (bars[mid][0] <= T) { k = mid; lo = mid + 1; } else hi = mid - 1; }
+  if (k < 0) return null; const [ts, o, c] = bars[k];
+  if (T - ts < 3600) return o + (c - o) * (T - ts) / 3600;
+  return T - ts < 3 * 3600 ? c : null;
+}
+// 期金主力合约（偶数月，首次通知日前换月）到期天数，用于扣除持有成本换算成现货
+function carryDays(dStr) {
+  const d = new Date(dStr + 'T00:00:00Z'); const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+  for (let k = 0; k < 14; k++) { let M = m + k, Y = y; while (M > 12) { M -= 12; Y++; } if (M % 2) continue; if (new Date(Date.UTC(Y, M - 1, 0)) > d) return (Date.UTC(Y, M - 1, 27) - d) / 864e5; }
+  return 60;
+}
+
 async function yahoo(sym, range = '3y') {
   const t = await http(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d`);
   const r = JSON.parse(t).chart.result[0]; const q = r.indicators.quote[0];
@@ -145,10 +176,11 @@ const f0 = x => x == null ? '—' : Math.round(x).toLocaleString('en-US');
 const pct = (x, d = 1) => x == null ? '—' : `${x > 0 ? '+' : ''}${x.toFixed(d)}%`;
 
 async function main() {
-  const [sge, tNom, tReal, gc, fx, dxy, zq, effr, sentiList] = await Promise.all([
+  const [sge, tNom, tReal, gc, fx, dxy, zq, effr, sentiList, bench, gcH, fxH] = await Promise.all([
     fetchSGE(), fetchTreasury('nominal'), fetchTreasury('real'),
     safe('Yahoo GC=F', () => yahoo('GC=F'), null), safe('Yahoo CNY=X', () => yahoo('CNY=X'), null), safe('Yahoo DXY', () => yahoo('DX-Y.NYB'), null),
     fetchZQ(), fetchEFFR(), fetchSentiment(),
+    fetchBench(), safe('Yahoo GC=F 小时线', () => yahooHourly('GC=F'), null), safe('Yahoo CNY=X 小时线', () => yahooHourly('CNY=X'), null),
   ]);
   if (!sge.length) throw new Error('没有上金所数据，无法生成');
 
@@ -201,6 +233,34 @@ async function main() {
     }
   }
 
+  // ---------- 国内升贴水：午盘基准价 − 同一时刻国际现货价（期金扣持有成本 × 汇率 ÷ 31.1035） ----------
+  let premium = null;
+  if (bench.length && gcH && fxH) {
+    const m3 = tNom.filter(r => Number.isFinite(r.m3) && r.m3 > 0); let j = -1;
+    const rateFor = d => { while (j + 1 < m3.length && m3[j + 1].d < d) j++; return j >= 0 ? m3[j].m3 / 100 : 0.04; };
+    const ser = [];
+    for (const b of bench) {
+      const T = Date.parse(b.d + 'T06:15:00Z') / 1000; const g = priceAt(gcH, T), x = priceAt(fxH, T); if (!g || !x) continue;
+      const spot = g / (1 + rateFor(b.d) * carryDays(b.d) / 360); const intl = spot * x / 31.1035;
+      ser.push({ d: b.d, pm: b.pm, intl, prem: b.pm - intl, spot, fx: x });
+    }
+    if (ser.length > 30) {
+      const L = ser[ser.length - 1], P0 = ser[ser.length - 2], yr = ser.slice(-250).map(s => s.prem).sort((a, b) => a - b);
+      const rank = yr.filter(v => v <= L.prem).length / yr.length;
+      const avg20 = ser.slice(-20).reduce((s, x) => s + x.prem, 0) / Math.min(20, ser.length);
+      const tot = Math.log(L.pm / P0.pm) * 100, gS = Math.log(L.spot / P0.spot) * 100, fS = Math.log(L.fx / P0.fx) * 100;
+      premium = {
+        date: L.d, pm: L.pm, intl: L.intl, value: L.prem, pctOfPrice: L.prem / L.intl * 100, avg20, rank,
+        min: yr[0], max: yr[yr.length - 1], median: yr[Math.floor(yr.length / 2)], n: yr.length,
+        read: rank >= 0.8 ? '处于近一年高位：国内买盘偏强' : rank <= 0.2 ? '处于近一年低位：国内买盘偏弱' : '处于近一年正常区间',
+        change: { date: P0.d, totalPct: tot, usdGoldPct: gS, fxPct: fS, premiumPct: tot - gS - fS },
+        history: ser.slice(-130).map(s => ({ d: s.d, v: Math.round(s.prem * 100) / 100 })),
+        note: '国际价按期金扣除持有成本（3 个月美债利率 × 主力合约到期天数）换算为现货；与午盘基准价取同一时刻（北京约 14:15）。估算值，未作回测。',
+      };
+      if (gc && fx) { const spotNow = gc.live.price / (1 + rateFor('9999') * carryDays(bjDate.format(new Date())) / 360); est = { price: spotNow * fx.live.price / 31.1035 + L.prem, premium: L.prem, gcLive: gc.live.price, fxLive: fx.live.price, time: Math.max(gc.live.time, fx.live.time) }; }
+    }
+  }
+
   const view = {
     asof: { generated: new Date().toISOString(), generatedBJ: bjTime.format(new Date()), sgeDate: last.d, usDate: nomLast?.d, errors },
     site: CFG.site,
@@ -211,7 +271,7 @@ async function main() {
     events: evAll.filter(e => (e.reactDay || e.usDate) <= fut[9]).map(e => ({ ...e, inWindow5: fut.slice(0, 5).includes(e.reactDay) })),
     fed: { target: CFG.fed.target, effr, y2: nomLast?.y2, y2chgBp: nomLast && nomPrev ? (nomLast.y2 - nomPrev.y2) * 100 : null, m3: nomLast?.m3, meetings: fw.slice(0, 6) },
     entry, steps: { d: stD[n - 1], w: stepW, names: G.STEP_NAMES },
-    inventory: inv, sentiment: senti, views: CFG.views, attribution: attrib,
+    inventory: inv, sentiment: senti, views: CFG.views, attribution: attrib, premium,
     history: sge.slice(-130).map((x, i, a) => ({ d: x.d, c: x.c, m50: ma50[n - a.length + i] })),
   };
 
