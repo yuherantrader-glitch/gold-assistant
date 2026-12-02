@@ -215,23 +215,34 @@ async function main() {
     history: sge.slice(-130).map((x, i, a) => ({ d: x.d, c: x.c, m50: ma50[n - a.length + i] })),
   };
 
-  // ---------- 推送判断 ----------
+  // ---------- 推送判断（先结论，后说明这次为什么推送） ----------
   const st = readJ(STATE_PATH, {}); const msgs = []; const newDay = st.sgeDate !== last.d;
-  const head = `**Au99.99** ${f1(last.c)} 元/克（${pct(view.price.chgPct, 2)}） · ${action.regime}`;
-  const actLine = `要买：${action.buy.action}${action.buy.price ? ' ' + f1(action.buy.price) : ''}；要卖：${action.sell.action}${action.sell.price ? ' ' + f1(action.sell.price) : ''}`;
-  if (newDay && st.trendUp != null && st.trendUp !== trendUp) msgs.push(['执行规则切换', `${head}\n\n金价${trendUp ? '上穿' : '跌破'} 50 日线（${f1(ma50[n - 1])}）。\n\n${actLine}`]);
-  if (st.entryState && st.entryState !== entry.state) msgs.push([`库存信号：${st.entryState} → ${entry.state}`, `${head}\n\n库存水位：${inv.level}（${inv.why}）\n\n${entry.need.map(x => (x.ok ? '✓ ' : '✗ ') + x.text).join('\n')}`]);
+  const cc = G.conclusion(inv, entry, action, view.events);
+  const pageUrl = (CFG.site && CFG.site.url) || 'https://yuherantrader-glitch.github.io/gold-assistant/';
+  const card = why => [
+    `**【结论】${cc.head}**`,
+    `要买：${cc.buy}｜要卖：${cc.sell}`,
+    cc.lines.map(x => '· ' + x).join('\n'),
+    `**【这次推送】**${why}`,
+    `Au99.99 ${f1(last.c)} 元/克（${pct(view.price.chgPct, 2)}） · 5 日约 68% ${f1(b5.lo68)}–${f1(b5.hi68)}`,
+    `[打开页面看依据](${pageUrl}) · 仅供参考，不构成投资建议`,
+  ].join('\n\n');
+  const y2txt = () => `2 年期美债 ${nomLast ? nomLast.y2.toFixed(2) + '%' : '—'}（${view.fed.y2chgBp == null ? '—' : (view.fed.y2chgBp > 0 ? '+' : '') + view.fed.y2chgBp.toFixed(0) + 'bp'}，${view.fed.y2chgBp > 0 ? '偏鹰' : '偏鸽'}）`;
+  if (newDay && st.trendUp != null && st.trendUp !== trendUp) msgs.push(['买卖做法切换', `金价${trendUp ? '上穿' : '跌破'} 50 日线（${f1(ma50[n - 1])} 元），买卖做法随之切换。`]);
+  if (st.entryState && st.entryState !== entry.state) msgs.push([`库存：${st.entryState} → ${entry.state}`, `库存阶段从"${st.entryState}"变为"${entry.state}"。${entry.need.map(x => (x.ok ? '✓ ' : '✗ ') + x.text).join('；')}`]);
   st.reminded = st.reminded || {}; st.done = st.done || {};
   for (const e of evAll) {
     const key = e.type + e.usDate; const idx = fut.indexOf(e.reactDay);
-    if (!st.reminded[key] && idx >= 0 && idx <= 2) { st.reminded[key] = 1; msgs.push([`事件提醒：${e.name}`, `${e.usDate}（美东）公布，北京时间${e.bjTime}；上金所反应主要看 ${e.reactDay}，当日波动约 ${e.mult} 倍。\n\n大额买卖建议拆两半：事件前一半，${e.reactDay} 反应后一半。\n\n${actLine}`]); }
-    if (!st.done[key] && e.reactDay === last.d) { st.done[key] = 1; msgs.push([`事件结果：${e.name}`, `${head}\n\n2 年期美债 ${nomLast ? nomLast.y2.toFixed(2) + '%' : '—'}（${view.fed.y2chgBp == null ? '—' : (view.fed.y2chgBp > 0 ? '+' : '') + view.fed.y2chgBp.toFixed(0) + 'bp'}，${view.fed.y2chgBp > 0 ? '偏鹰' : '偏鸽'}）。事件后方向历史上无稳定延续，按执行规则操作。\n\n${actLine}`]); }
+    if (!st.reminded[key] && idx >= 0 && idx <= 2) { st.reminded[key] = 1; msgs.push([`事件提醒：${e.name}`, `${e.usDate}（美东）公布，北京时间${e.bjTime}；上金所反应看 ${e.reactDay}，当日波动约平时的 ${e.mult} 倍。大额买卖拆两半：事件前一半，反应后一半。`]); }
+    if (!st.done[key] && e.reactDay === last.d) { st.done[key] = 1; msgs.push([`事件结果：${e.name}`, `${e.name}已公布，${y2txt()}。事件后方向历史上无稳定延续，按上面的做法操作。`]); }
   }
-  if (st.limits && newDay) { const L = st.limits; if (L.buy && last.l <= L.buy) msgs.push(['挂单价已到（买）', `${last.d} 最低 ${f1(last.l)} ≤ 买入挂单价 ${f1(L.buy)}`]); if (L.sell && last.h >= L.sell) msgs.push(['挂单价已到（卖）', `${last.d} 最高 ${f1(last.h)} ≥ 卖出挂单价 ${f1(L.sell)}`]); }
-  const ra = G.rateAlerts(fw, nomLast?.y2, st.rateBase); if (ra.alerts.length) msgs.push([`利率预期${ra.alerts[0].type}`, `${ra.alerts.map(a => '· ' + a.text).join('\n')}\n\n${ra.alerts[0].type === '偏鸽' ? '偏鸽是库存信号的利率条件之一，仍需金价站上 50 日线；以收盘后数据为准。' : '偏鹰冲击日金价常反向、波动放大，但历史上无 5–20 日延续，不追空。'}\n\n下次会议：${fw[0] ? fw[0].date + ' 累计 ' + fw[0].cumBp.toFixed(0) + 'bp' : '—'}`]);
+  if (st.limits && newDay) { const L = st.limits; if (L.buy && last.l <= L.buy) msgs.push(['买入挂单价已到', `${last.d} 最低 ${f1(last.l)} 元，已触及买入挂单价 ${f1(L.buy)} 元。`]); if (L.sell && last.h >= L.sell) msgs.push(['卖出挂单价已到', `${last.d} 最高 ${f1(last.h)} 元，已触及卖出挂单价 ${f1(L.sell)} 元。`]); }
+  const ra = G.rateAlerts(fw, nomLast?.y2, st.rateBase); if (ra.alerts.length) msgs.push([`利率预期${ra.alerts[0].type}`, `${ra.alerts.map(a => a.text).join('；')}。${ra.alerts[0].type === '偏鸽' ? '偏鸽是加库存的条件之一，还需金价站上 50 日线，以收盘后数据为准。' : '偏鹰冲击当天金价常反向、波动放大，但历史上没有 5–20 日的延续，不追空。'}下次议息：${fw[0] ? fw[0].date + '，累计定价 ' + (fw[0].cumBp > 0 ? '+' : '') + fw[0].cumBp.toFixed(0) + 'bp' : '—'}。`]);
 
-  if (MODE === 'test') await push('金价执行助手 · 测试', `${head}\n\n${actLine}\n\n配置成功。`);
-  else { for (const [t, m] of msgs) await push(t, m); if (MODE === 'brief' && !msgs.length) await push('金价执行助手 · 日报', `${head}\n\n${actLine}\n\n5 日约 68% 区间 ${f1(b5.lo68)}–${f1(b5.hi68)}；库存 ${inv.level}`); }
+  // 每次运行最多推一条：结论只写一遍，这次的原因逐条列出
+  if (MODE === 'test') await push('金价执行助手 · 测试', card('测试消息：推送配置成功。'));
+  else if (msgs.length) await push(msgs.length === 1 ? msgs[0][0] : `${msgs[0][0]} 等 ${msgs.length} 项`, card(msgs.length === 1 ? msgs[0][1] : '\n' + msgs.map(([t, w]) => `· ${t}：${w}`).join('\n')));
+  else if (MODE === 'brief') await push(`金价执行助手 · ${cc.head.split('：')[0]}`, card('每日例行更新。'));
 
   if (MODE !== 'test') {
     Object.assign(st, { sgeDate: last.d, trendUp, entryState: entry.state, rateBase: ra.newBase, limits: newDay ? { buy: action.buy.price, sell: action.sell.price, from: last.d } : st.limits });
