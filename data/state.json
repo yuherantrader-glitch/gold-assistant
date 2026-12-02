@@ -1,7 +1,9 @@
 {
- "reminded": {},
+ "reminded": {
+  "NFP2026-12-04": 1
+ },
  "done": {},
- "sgeDate": "2026-12-01",
+ "sgeDate": "2026-12-02",
  "trendUp": false,
  "entryState": "按单采购",
  "rateBase": {
@@ -27,8 +29,8 @@
   "y2": 4.74
  },
  "limits": {
-  "buy": 762.2,
+  "buy": 756.6,
   "sell": null,
-  "from": "2026-12-01"
+  "from": "2026-12-02"
  }
 }
