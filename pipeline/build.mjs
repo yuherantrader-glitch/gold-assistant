@@ -62,8 +62,30 @@ async function fetchTreasury(kind) { // kind: nominal | real
     }, null);
     if (rows) cache[y] = rows;
   }
+  // 财政部接口失效时（2026-12 起页面改版，CSV/XML 返回 404），近两年改用 FRED 同口径序列补齐
+  const tag = `财政部 ${kind}`;
+  if (errors.some(e => e.startsWith(tag))) {
+    const fromD = `${yNow - 1}-01-01`;
+    const ids = kind === 'real' ? { y10: 'DFII10' } : { m3: 'DGS3MO', y2: 'DGS2', y10: 'DGS10' };
+    const got = await safe(`FRED ${kind}`, async () => { const o = {}; for (const [k, id] of Object.entries(ids)) o[k] = await fredSeries(id, fromD); return o; }, null);
+    if (got) {
+      const dates = new Set(Object.values(got).flatMap(m => [...m.keys()]));
+      for (const y of [yNow - 1, yNow]) {
+        const old = new Map((cache[y] || []).map(r => [r.d, r]));
+        for (const d of dates) if (d.startsWith(String(y))) { const r = old.get(d) || { d, m3: null, y2: null, y10: null }; for (const k in got) if (got[k].has(d)) r[k] = got[k].get(d); old.set(d, r); }
+        cache[y] = [...old.values()].sort((a, b) => a.d < b.d ? -1 : 1);
+      }
+      for (let i = errors.length - 1; i >= 0; i--) if (errors[i].startsWith(tag)) errors.splice(i, 1);
+    }
+  }
   writeJ(cp, cache);
   return Object.values(cache).flat().filter(r => r.d && /^\d{4}-\d\d-\d\d$/.test(r.d)).sort((a, b) => a.d < b.d ? -1 : 1);
+}
+
+async function fredSeries(id, from) {
+  const t = await http(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${from}`);
+  const m = new Map(); t.trim().split('\n').slice(1).forEach(l => { const [d, v] = l.trim().split(','); const x = parseFloat(v); if (/^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(x)) m.set(d, x); });
+  if (!m.size) throw new Error('FRED 无数据'); return m;
 }
 
 async function yahoo(sym, range = '3y') {
@@ -144,7 +166,7 @@ async function main() {
   const sig5 = b5.sigma;
 
   // 利率预期分（美国数据滞后一日对齐）
-  const S = G.alignLag(sge.map(x => x.d), G.expectationScore(tNom.map(r => ({ d: r.d, y2: r.y2, m3: r.m3 }))));
+  const S = G.alignLag(sge.map(x => x.d), G.expectationScore(tNom.filter(r => Number.isFinite(r.y2) && Number.isFinite(r.m3) && r.y2 > 0).map(r => ({ d: r.d, y2: r.y2, m3: r.m3 }))));
   const entry = G.entrySignal(sge, S);
   const stD = G.steps(closes);
   // 周线：取上一根已完成周线
@@ -159,7 +181,8 @@ async function main() {
   const usToday = nyDate.format(new Date());
   const meets = CFG.fed.fomc.filter(d => d >= usToday);
   const fw = effr && Object.keys(zq).length ? G.fedwatch(zq, meets, CFG.fed.target, effr.rate) : [];
-  const nomLast = tNom[tNom.length - 1], nomPrev = tNom[tNom.length - 2];
+  const tNomV = tNom.filter(r => Number.isFinite(r.y2) && r.y2 > 0);
+  const nomLast = tNomV[tNomV.length - 1], nomPrev = tNomV[tNomV.length - 2];
 
   // 盘中估算：期金 × 汇率 ÷ 31.1035 + 最近溢价
   let est = null, attrib = { cny: null, usd: null };
@@ -172,7 +195,7 @@ async function main() {
     const g1 = lagVal(gm, last.d), g0 = lagVal(gm, prev.d), x1 = lagVal(fm, last.d), x0 = lagVal(fm, prev.d);
     if (g1 && g0 && x1 && x0) attrib.cny = G.cnyAttribution(last.c, prev.c, g1, g0, x1, x0);
     if (dxy) {
-      const rm = new Map(tReal.map(r => [r.d, r.y10])), dm = new Map(dxy.rows.map(x => [x.d, x.c]));
+      const rm = new Map(tReal.filter(r => Number.isFinite(r.y10)).map(r => [r.d, r.y10])), dm = new Map(dxy.rows.map(x => [x.d, x.c]));
       const rows = []; for (let i = 1; i < gc.rows.length; i++) { const d = gc.rows[i].d, p = gc.rows[i - 1].d; if (rm.has(d) && rm.has(p) && dm.has(d) && dm.has(p)) rows.push({ d, g1: Math.log(gc.rows[i].c / gc.rows[i - 1].c) * 100, dReal: (rm.get(d) - rm.get(p)) * 100, dDxy: Math.log(dm.get(d) / dm.get(p)) * 100 }); }
       const u = G.usdAttribution(rows); if (u) { u.date = rows[rows.length - 1].d; attrib.usd = u; }
     }
