@@ -93,10 +93,11 @@
     let lastTrig = -1; for (let i = 0; i < n; i++) if (on(i) && !(i > 0 && on(i - 1))) { let fresh = true; for (let j = Math.max(0, i - 20); j < i; j++) if (on(j)) fresh = false; if (fresh) lastTrig = i; }
     const i = n - 1; const trendUp = c[i] > m50[i]; const rateOK = dS[i] != null && dS[i] > P.entryDS;
     let state;
-    if (trendUp && rateOK && lastTrig >= n - 5) state = '触发';
-    else if (lastTrig >= 0 && i - lastTrig <= 60 && trendUp) state = '持有';
-    else if (trendUp || rateOK || (c[i] / m50[i] - 1) > -0.02 || (dS[i] != null && dS[i] > P.entryDS - 0.15)) state = '接近';
-    else state = '等待';
+    // 阶段用现货商的说法：按单采购（等待）→ 准备补库（接近）→ 补库（触发）→ 持库（持有）
+    if (trendUp && rateOK && lastTrig >= n - 5) state = '补库';
+    else if (lastTrig >= 0 && i - lastTrig <= 60 && trendUp) state = '持库';
+    else if (trendUp || rateOK || (c[i] / m50[i] - 1) > -0.02 || (dS[i] != null && dS[i] > P.entryDS - 0.15)) state = '准备补库';
+    else state = '按单采购';
     return {
       state, trendUp, rateOK, ma50: m50[i], gapPct: (c[i] / m50[i] - 1) * 100, dS20: dS[i], S: S[i],
       lastTrigger: lastTrig >= 0 ? sge[lastTrig].d : null,
@@ -127,12 +128,12 @@
   // ---------- 库存水位 ----------
   function inventory(entry, senti) {
     let level, why;
-    if (entry.state === '触发' || entry.state === '持有') { level = '偏多'; why = '金价在 50 日线上，且利率预期已转鸽'; }
-    else if (entry.trendUp) { level = '中性'; why = '金价在 50 日线上，但利率预期未转鸽'; }
-    else { level = '偏轻'; why = '金价在 50 日线下'; }
+    if (entry.state === '补库' || entry.state === '持库') { level = '高库存'; why = '金价在 50 日线上，且利率预期已转鸽'; }
+    else if (entry.trendUp) { level = '正常库存'; why = '金价在 50 日线上，但利率预期未转鸽'; }
+    else { level = '低库存'; why = '金价在 50 日线下'; }
     if (senti && senti.n >= P.sentiMinN && entry.trendUp) {
       if (senti.net >= P.sentiHi) why += '；机构一致看多，可维持';
-      else if (level === '偏多') { level = '中性偏多'; why += '；但机构看多不一致，降一档'; }
+      else if (level === '高库存') { level = '正常偏高'; why += '；但机构看多不一致，降一档'; }
     }
     return { level, why, note: STATS.entry.note };
   }
