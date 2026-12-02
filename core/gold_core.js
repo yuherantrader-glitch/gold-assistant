@@ -225,5 +225,22 @@
     return { n: v.length, bull, side, bear, net, read, items: list.map(x => ({ org: x.brokerName || x.orgName || '', view: x.viewpoint, intensity: x.intensity, reason: x.reason, date: x.reportDate, title: x.reportTitle })) };
   }
 
-  return { P, STATS, sma, ema, round, volSigma, band, steps, STEP_NAMES, expectationScore, alignLag, entrySignal, execution, inventory, fedwatch, rateAlerts, cnyAttribution, usdAttribution, events, sentiment };
+  // ---------- 今日结论（页面结论卡与推送共用的说法） ----------
+  function conclusion(inv, entry, action, evs) {
+    const f1 = x => (Math.round(x * 10) / 10).toFixed(1), f0 = x => Math.round(x).toLocaleString('en-US');
+    const lv = inv.level, hi = /高/.test(lv);
+    const head = lv === '低库存' ? '低库存：按单采购，不囤货' : hi ? '可以补库：提高库存' : '正常库存：正常备货';
+    const buy = action.buy.price ? `挂 ${f1(action.buy.price)} 等 5 天` : '立即成交';
+    const sell = action.sell.price ? `挂 ${f1(action.sell.price)} 等 5 天` : '立即成交';
+    const lines = [];
+    const ev = (evs || []).find(e => e.inWindow5 && e.mult > 1);
+    if (ev) lines.push(`${ev.usDate.slice(5)} ${ev.type === 'NFP' ? '非农' : ev.type === 'FOMC' ? '美联储议息' : ev.name}，上金所反应看 ${String(ev.reactDay).slice(5)}：大额买卖拆两半`);
+    const miss = []; if (!entry.trendUp) miss.push(`金价站上 50 日线（约 ${f0(entry.ma50)} 元）`); if (!entry.rateOK) miss.push('2 年期美债回落、加息预期降温');
+    if (entry.state === '按单采购' || entry.state === '准备补库') lines.push(`加库存还差：${miss.join('、')}`);
+    else if (entry.state === '补库') lines.push('补库信号刚出现：可以把库存往上加');
+    else lines.push(`持库中：跌破 50 日线（约 ${f0(entry.ma50)} 元）时降回正常库存`);
+    return { head, buy, sell, lines };
+  }
+
+  return { P, STATS, sma, ema, round, volSigma, band, steps, STEP_NAMES, expectationScore, alignLag, entrySignal, execution, inventory, fedwatch, rateAlerts, cnyAttribution, usdAttribution, events, sentiment, conclusion };
 });
