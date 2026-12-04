@@ -3,7 +3,7 @@
   "NFP2026-12-04": 1
  },
  "done": {},
- "sgeDate": "2026-12-03",
+ "sgeDate": "2026-12-04",
  "trendUp": false,
  "entryState": "按单采购",
  "rateBase": {
@@ -29,8 +29,8 @@
   "y2": 4.84
  },
  "limits": {
-  "buy": 766.4,
+  "buy": 763.1,
   "sell": null,
-  "from": "2026-12-03"
+  "from": "2026-12-04"
  }
 }
