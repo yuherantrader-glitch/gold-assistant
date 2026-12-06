@@ -292,6 +292,8 @@ async function main() {
   // ---------- 推送判断（先结论，后说明这次为什么推送） ----------
   const st = readJ(STATE_PATH, {}); const msgs = []; const newDay = st.sgeDate !== last.d;
   const cc = G.conclusion(inv, entry, act, view.events);
+  if (gap && !act.sell.price && gap.pct > 0) cc.sell = `高开直接出货（比收盘高 ${gap.pct.toFixed(1)}%）`;
+  if (gap && !act.buy.price && gap.pct < 0) cc.buy = `低开直接补货（比收盘低 ${(-gap.pct).toFixed(1)}%）`;
   if (gap) cc.lines.unshift(`异动：盘中估算 ${f1(gap.est)}，较 ${gap.baseDate.slice(5)} 收盘${gap.pct > 0 ? '高' : '低'} ${Math.abs(gap.pct).toFixed(1)}%，挂单价已按估算价重算`);
   const pageUrl = (CFG.site && CFG.site.url) || 'https://yuherantrader-glitch.github.io/gold-assistant/';
   const card = why => [
