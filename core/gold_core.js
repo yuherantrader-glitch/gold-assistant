@@ -18,10 +18,10 @@
 
   // 回测统计（展示用，来源：现货商信息设计与执行规则回测、AI 研报情绪因子回测、利率预期主线回测）
   const STATS = {
-    upBuyWait: '上升趋势中挂低价等待，平均多花约 0.3%',
+    upBuyWait: '上升趋势中压价等回落，历史上平均反而多花约 0.3%',
     upSell: { k05: '+0.31%，76% 情况优于立即卖', k1: '+0.43%，65% 情况优于立即卖', fill05: '约 68%', fill1: '约 40%' },
     downBuy: { k05: '平均基本不吃亏，约 59% 情况更优', fill05: '约 54%' },
-    downSell: '下降趋势中挂高价等待不划算（挂 0.5σ 平均 −0.2%）',
+    downSell: '下降趋势中挂高等反弹不划算，历史上平均反而少卖约 0.2%',
     entry: { n: 29, up60: '66%', up120: '75%', note: '人民币口径下优势不稳定（2022–26 年低于随机买入）' },
     bandCover: { d5: '71%', d20: '68%' },
   };
@@ -114,14 +114,14 @@
     const r1 = x => Math.round(x * 10) / 10;
     if (trendUp) return {
       regime: '上升趋势（50 日线上）',
-      buy: { action: '立即成交', price: null, why: STATS.upBuyWait },
+      buy: { action: '现价补货', price: null, why: STATS.upBuyWait },
       sell: { action: '挂高等待 5 天', price: r1(price * (1 + P.limitK * sig5)), alt: r1(price * (1 + P.sellUpK * sig5)),
         why: `挂 ${r1(price * (1 + P.limitK * sig5))}：历史平均多卖 ${STATS.upSell.k05}，成交率${STATS.upSell.fill05}；更耐心可挂 ${r1(price * (1 + P.sellUpK * sig5))}（${STATS.upSell.k1}，成交率${STATS.upSell.fill1}）。未成交第 5 日按市价卖。` },
     };
     return {
       regime: '下降趋势（50 日线下）',
       buy: { action: '挂低等待 5 天', price: r1(price * (1 - P.limitK * sig5)), why: `挂 ${r1(price * (1 - P.limitK * sig5))}：${STATS.downBuy.k05}，成交率${STATS.downBuy.fill05}。未成交第 5 日按市价补。` },
-      sell: { action: '立即成交', price: null, why: STATS.downSell },
+      sell: { action: '现价出货', price: null, why: STATS.downSell },
     };
   }
 
@@ -230,8 +230,8 @@
     const f1 = x => (Math.round(x * 10) / 10).toFixed(1), f0 = x => Math.round(x).toLocaleString('en-US');
     const lv = inv.level, hi = /高/.test(lv);
     const head = lv === '低库存' ? '低库存：按单采购，不囤货' : hi ? '可以补库：提高库存' : '正常库存：正常备货';
-    const buy = action.buy.price ? `挂 ${f1(action.buy.price)} 等 5 天` : '立即成交';
-    const sell = action.sell.price ? `挂 ${f1(action.sell.price)} 等 5 天` : '立即成交';
+    const buy = action.buy.price ? `挂 ${f1(action.buy.price)} 等 5 天` : '现价补货';
+    const sell = action.sell.price ? `挂 ${f1(action.sell.price)} 等 5 天` : '现价出货';
     const lines = [];
     const ev = (evs || []).find(e => e.inWindow5 && e.mult > 1);
     if (ev) lines.push(`${ev.usDate.slice(5)} ${ev.type === 'NFP' ? '非农' : ev.type === 'FOMC' ? '美联储议息' : ev.name}，上金所反应看 ${String(ev.reactDay).slice(5)}：大额买卖拆两半`);
