@@ -217,8 +217,10 @@ function render(v){
   if(v.asof.errors&&v.asof.errors.length){const e=$('err');e.style.display='block';e.textContent='部分数据未更新：'+v.asof.errors.slice(0,3).join('；')}
 
   const a=v.action,up=v.price.gapPct>0; $('regime').textContent=a.regime; $('regime').className='chip '+(up?'up':'dn');
-  $('buyA').textContent=a.buy.action; $('buyP').textContent=a.buy.price?f1(a.buy.price):''; $('buyW').textContent=a.buy.why;
-  $('sellA').textContent=a.sell.action; $('sellP').textContent=a.sell.price?f1(a.sell.price):''; $('sellW').textContent=a.sell.why;
+  const g0=v.gap,gUp=g0&&g0.pct>0,gDn=g0&&g0.pct<0,gTxt=g0?`${Math.abs(g0.pct).toFixed(1)}%`:'';
+  const buyLbl=a.buy.price?null:(gDn?'低开补货':'现价补货'), sellLbl=a.sell.price?null:(gUp?'高开出货':'现价出货');
+  $('buyA').textContent=buyLbl||a.buy.action; $('buyP').textContent=a.buy.price?f1(a.buy.price):''; $('buyW').textContent=a.buy.why;
+  $('sellA').textContent=sellLbl||a.sell.action; $('sellP').textContent=a.sell.price?f1(a.sell.price):''; $('sellW').textContent=a.sell.why;
 
   const gp=v.gap,ctr=gp?gp.est:v.price.sge;
   $('bandNote').textContent=gp?`以盘中估算 ${f1(gp.est)} 为中心（收盘后行情跳空），不预测方向`:'以最近收盘为中心，不预测方向';
@@ -269,8 +271,8 @@ function render(v){
   $('alerts').innerHTML=al;
   const hd=lv==='低库存'?'低库存：按单采购，不囤货':/高/.test(lv)?'可以补库：提高库存':'正常库存：正常备货';
   L.push(lv==='低库存'?'有客户订单再进货，不提前囤货。':/高/.test(lv)?'可以适当多备货，回调时补库。':'正常备货，不追高囤货。');
-  L.push(a.buy.price?`要买：挂 ${f1(a.buy.price)} 左右等 5 天，没成交第 5 天按市价补。`:'要买：直接成交，不要压价等待。');
-  L.push(a.sell.price?`要卖：挂 ${f1(a.sell.price)} 左右等 5 天${a.sell.alt?`（更耐心可挂 ${f1(a.sell.alt)}）`:''}，没成交第 5 天按市价卖。`:'要卖：直接成交，挂高价等待不划算。');
+  L.push(a.buy.price?`要买：挂 ${f1(a.buy.price)} 左右等 5 天，没成交第 5 天按市价补。`:gDn?`要买：低开可直接补货，已比 ${g0.baseDate.slice(5)} 收盘低约 ${gTxt}；上升趋势中压价等更低不划算。`:'要买：按现价补货，压价等回落历史上平均反而多花约 0.3%。');
+  L.push(a.sell.price?`要卖：挂 ${f1(a.sell.price)} 左右等 5 天${a.sell.alt?`（更耐心可挂 ${f1(a.sell.alt)}）`:''}，没成交第 5 天按市价卖。`:gUp?`要卖：高开可直接出货，已比 ${g0.baseDate.slice(5)} 收盘高约 ${gTxt}；下跌趋势中等更高价不划算。`:'要卖：按现价出货，等反弹再卖历史上平均反而少卖约 0.2%。');
   const ev=v.events.find(e=>e.inWindow5&&e.mult>1);
   if(ev) L.push(`${ev.usDate.slice(5)} ${ev.type==='NFP'?'非农':ev.type==='FOMC'?'美联储议息':ev.name}，上金所反应看 ${String(ev.reactDay).slice(5)}：大额买卖拆两半，事件前一半、反应后一半。`);
   const miss=[];if(!en.trendUp)miss.push(`金价站上 50 日线（约 ${f0(en.ma50)} 元）`);if(!en.rateOK)miss.push('2 年期美债回落、加息预期降温');
@@ -279,12 +281,12 @@ function render(v){
   else L.push(`持库中：金价跌破 50 日线（约 ${f0(en.ma50)} 元）时降回正常库存。`);
   $('conclDate').textContent=`今日结论 · ${v.asof.sgeDate} 收盘后`;
   $('conclHd').textContent=hd;
-  $('cBuy').textContent=a.buy.price?f1(a.buy.price):'立即成交'; $('cBuyS').textContent=a.buy.price?'挂单 5 天':'不压价';
-  $('cSell').textContent=a.sell.price?f1(a.sell.price):'立即成交'; $('cSellS').textContent=a.sell.price?'挂单 5 天':'不挂高';
+  $('cBuy').textContent=a.buy.price?f1(a.buy.price):buyLbl; $('cBuyS').textContent=a.buy.price?'挂单 5 天':gDn?`比收盘低 ${gTxt}`:'不必等回落';
+  $('cSell').textContent=a.sell.price?f1(a.sell.price):sellLbl; $('cSellS').textContent=a.sell.price?'挂单 5 天':gUp?`比收盘高 ${gTxt}`:'不必等反弹';
   $('conclList').innerHTML=L.map(x=>`<li>${esc(x)}</li>`).join('');
 
   // ---------- 各项依据的一行摘要 ----------
-  $('sum-action').textContent=`买 ${a.buy.price?'挂 '+f1(a.buy.price):'立即'} · 卖 ${a.sell.price?'挂 '+f1(a.sell.price):'立即'}`;
+  $('sum-action').textContent=`买 ${a.buy.price?'挂 '+f1(a.buy.price):buyLbl} · 卖 ${a.sell.price?'挂 '+f1(a.sell.price):sellLbl}`;
   $('sum-band').textContent=`5 日约 68%：${f1(v.band.d5.lo68)}–${f1(v.band.d5.hi68)}`;
   $('sum-events').textContent=(sh.length?'突发 '+sh[0].title.slice(0,8)+' · ':'')+(v.events.length?v.events.slice(0,2).map(e=>`${e.usDate.slice(5)} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':e.name.slice(0,6)}`).join(' · '):'无重大事件');
   $('sum-inventory').textContent=`${lv} · ${en.state}（条件 ${en.need.filter(x=>x.ok).length}/2）`;
