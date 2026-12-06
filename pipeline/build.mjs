@@ -192,7 +192,9 @@ async function main() {
   const hol = new Set(CFG.holidays || []); const fut = []; { const d = new Date(last.d + 'T00:00:00Z'); while (fut.length < 40) { d.setUTCDate(d.getUTCDate() + 1); const s = d.toISOString().slice(0, 10); const w = d.getUTCDay(); if (w && w < 6 && !hol.has(s)) fut.push(s); } }
   const todayBJ = bjDate.format(new Date());
   const evAll = G.events(last.d, fut, CFG.fed.fomc, CFG.events_extra);
-  const multFor = days => days.map(d => Math.max(1, ...evAll.filter(e => e.reactDay === d).map(e => e.mult)));
+  // 突发事件（manual.json 的 shocks，人工登记）：在 date–until 之间放宽区间，不改库存结论
+  const shocks = (CFG.shocks || []).filter(x => x && x.title && x.date && x.until && x.until >= last.d).map(x => ({ ...x, mult: Math.max(1, Math.min(2, +x.mult || 1.3)) }));
+  const multFor = days => days.map(d => Math.max(1, ...evAll.filter(e => e.reactDay === d).map(e => e.mult), ...shocks.filter(x => d >= x.date && d <= x.until).map(x => x.mult)));
   const b5 = G.band(last.c, sig, 5, multFor(fut.slice(0, 5)));
   const b20 = G.band(last.c, sig, 20, multFor(fut.slice(0, 20)));
   const sig5 = b5.sigma;
@@ -261,13 +263,25 @@ async function main() {
     }
   }
 
+  // 跳空异动：上金所收盘后国际金价 / 汇率大幅变动，盘中估算偏离收盘超过 1.5 个日波动时，价位改按估算价重算
+  let gap = null, act = action, bd5 = b5, bd20 = b20;
+  if (est && Number.isFinite(est.price) && est.time > Date.parse(last.d + 'T07:30:00Z')) {
+    const g = est.price / last.c - 1, z = g / (sig / Math.sqrt(252));
+    if (Math.abs(z) >= 1.5) {
+      gap = { pct: g * 100, z, est: est.price, base: last.c, baseDate: last.d, time: est.time, toMa50Pct: (est.price / ma50[n - 1] - 1) * 100 };
+      act = G.execution(est.price, sig5, trendUp);
+      bd5 = G.band(est.price, sig, 5, multFor(fut.slice(0, 5))); bd20 = G.band(est.price, sig, 20, multFor(fut.slice(0, 20)));
+    }
+  }
+
   const view = {
     asof: { generated: new Date().toISOString(), generatedBJ: bjTime.format(new Date()), sgeDate: last.d, usDate: nomLast?.d, errors },
     site: CFG.site,
     paywall: { enabled: CFG.paywall.enabled, provider: CFG.paywall.provider, endpoint: CFG.paywall.endpoint, plans: CFG.paywall.plans, freeSections: CFG.paywall.freeSections },
     price: { sge: last.c, prev: prev.c, chgPct: (last.c / prev.c - 1) * 100, high: last.h, low: last.l, ma50: ma50[n - 1], gapPct: (last.c / ma50[n - 1] - 1) * 100, sigma: sig, est },
-    action,
-    band: { d5: b5, d20: b20, cover: G.STATS.bandCover },
+    action: act, actionClose: gap ? action : null, gap,
+    band: { d5: bd5, d20: bd20, cover: G.STATS.bandCover, center: gap ? 'est' : 'close' },
+    shocks, cb: CFG.cb || null,
     events: evAll.filter(e => (e.reactDay || e.usDate) <= fut[9]).map(e => ({ ...e, inWindow5: fut.slice(0, 5).includes(e.reactDay) })),
     fed: { target: CFG.fed.target, effr, y2: nomLast?.y2, y2chgBp: nomLast && nomPrev ? (nomLast.y2 - nomPrev.y2) * 100 : null, m3: nomLast?.m3, meetings: fw.slice(0, 6) },
     entry, steps: { d: stD[n - 1], w: stepW, names: G.STEP_NAMES },
@@ -277,14 +291,15 @@ async function main() {
 
   // ---------- 推送判断（先结论，后说明这次为什么推送） ----------
   const st = readJ(STATE_PATH, {}); const msgs = []; const newDay = st.sgeDate !== last.d;
-  const cc = G.conclusion(inv, entry, action, view.events);
+  const cc = G.conclusion(inv, entry, act, view.events);
+  if (gap) cc.lines.unshift(`异动：盘中估算 ${f1(gap.est)}，较 ${gap.baseDate.slice(5)} 收盘${gap.pct > 0 ? '高' : '低'} ${Math.abs(gap.pct).toFixed(1)}%，挂单价已按估算价重算`);
   const pageUrl = (CFG.site && CFG.site.url) || 'https://yuherantrader-glitch.github.io/gold-assistant/';
   const card = why => [
     `**【结论】${cc.head}**`,
     `要买：${cc.buy}｜要卖：${cc.sell}`,
     cc.lines.map(x => '· ' + x).join('\n'),
     `**【这次推送】**${why}`,
-    `Au99.99 ${f1(last.c)} 元/克（${pct(view.price.chgPct, 2)}） · 5 日约 68% ${f1(b5.lo68)}–${f1(b5.hi68)}`,
+    `Au99.99 ${f1(last.c)} 元/克（${pct(view.price.chgPct, 2)}）${gap ? ` · 盘中估算 ${f1(gap.est)}` : ''} · 5 日约 68% ${f1(bd5.lo68)}–${f1(bd5.hi68)}`,
     `[打开页面看依据](${pageUrl}) · 仅供参考，不构成投资建议`,
   ].join('\n\n');
   const y2txt = () => `2 年期美债 ${nomLast ? nomLast.y2.toFixed(2) + '%' : '—'}（${view.fed.y2chgBp == null ? '—' : (view.fed.y2chgBp > 0 ? '+' : '') + view.fed.y2chgBp.toFixed(0) + 'bp'}，${view.fed.y2chgBp > 0 ? '偏鹰' : '偏鸽'}）`;
@@ -296,6 +311,9 @@ async function main() {
     if (!st.reminded[key] && idx >= 0 && idx <= 2) { st.reminded[key] = 1; msgs.push([`事件提醒：${e.name}`, `${e.usDate}（美东）公布，北京时间${e.bjTime}；上金所反应看 ${e.reactDay}，当日波动约平时的 ${e.mult} 倍。大额买卖拆两半：事件前一半，反应后一半。`]); }
     if (!st.done[key] && e.reactDay === last.d) { st.done[key] = 1; msgs.push([`事件结果：${e.name}`, `${e.name}已公布，${y2txt()}。事件后方向历史上无稳定延续，按上面的做法操作。`]); }
   }
+  st.shockSeen = st.shockSeen || {};
+  for (const x of shocks) { const k = x.date + x.title; if (!st.shockSeen[k]) { st.shockSeen[k] = 1; msgs.push([`突发：${x.title}`, `${x.note || ''}${x.note ? '。' : ''}${x.until} 前价格区间按 ${x.mult} 倍波动放宽；库存结论仍按趋势和利率预期判断，不因单条消息改变。`]); } }
+  if (gap) { const k = gap.baseDate + (gap.pct > 0 ? '+' : '-'); if (st.gapSeen !== k) { st.gapSeen = k; msgs.push([`异动：预计${gap.pct > 0 ? '高' : '低'}开 ${Math.abs(gap.pct).toFixed(1)}%`, `上金所 ${gap.baseDate} 收盘 ${f1(gap.base)} 元后，国际金价与汇率变动，盘中估算 ${f1(gap.est)} 元（约 ${Math.abs(gap.z).toFixed(1)} 个日波动）。挂单价已按估算价重算；${gap.toMa50Pct < 0 ? `离 50 日线还差 ${(-gap.toMa50Pct).toFixed(1)}%` : `在 50 日线上方 ${gap.toMa50Pct.toFixed(1)}%`}${(gap.toMa50Pct > 0) !== trendUp ? '，若收盘守住，买卖做法将切换' : '，库存结论不变'}。`]); } }
   if (st.limits && newDay) { const L = st.limits; if (L.buy && last.l <= L.buy) msgs.push(['买入挂单价已到', `${last.d} 最低 ${f1(last.l)} 元，已触及买入挂单价 ${f1(L.buy)} 元。`]); if (L.sell && last.h >= L.sell) msgs.push(['卖出挂单价已到', `${last.d} 最高 ${f1(last.h)} 元，已触及卖出挂单价 ${f1(L.sell)} 元。`]); }
   const ra = G.rateAlerts(fw, nomLast?.y2, st.rateBase); if (ra.alerts.length) msgs.push([`利率预期${ra.alerts[0].type}`, `${ra.alerts.map(a => a.text).join('；')}。${ra.alerts[0].type === '偏鸽' ? '偏鸽是加库存的条件之一，还需金价站上 50 日线，以收盘后数据为准。' : '偏鹰冲击当天金价常反向、波动放大，但历史上没有 5–20 日的延续，不追空。'}下次议息：${fw[0] ? fw[0].date + '，累计定价 ' + (fw[0].cumBp > 0 ? '+' : '') + fw[0].cumBp.toFixed(0) + 'bp' : '—'}。`]);
 
@@ -305,13 +323,13 @@ async function main() {
   else if (MODE === 'brief') await push(`金价执行助手 · ${cc.head.split('：')[0]}`, card('每日例行更新。'));
 
   if (MODE !== 'test') {
-    Object.assign(st, { sgeDate: last.d, trendUp, entryState: entry.state, rateBase: ra.newBase, limits: newDay ? { buy: action.buy.price, sell: action.sell.price, from: last.d } : st.limits });
+    Object.assign(st, { sgeDate: last.d, trendUp, entryState: entry.state, rateBase: ra.newBase, limits: (newDay || gap) ? { buy: act.buy.price, sell: act.sell.price, from: last.d } : st.limits });
     writeJ(STATE_PATH, st);
   }
   view.pushes = msgs.map(([t]) => t);
   writeJ(path.join(OUT, 'latest.json'), view);
   writeJ(path.join(OUT, 'archive', `${last.d}.json`), view);
-  console.log(`完成：${last.d} Au99.99 ${last.c}，${action.regime}，库存 ${inv.level}，推送 ${msgs.length} 条；错误 ${errors.length}：${errors.join(' | ')}`);
+  console.log(`完成：${last.d} Au99.99 ${last.c}${gap ? `（估算 ${gap.est.toFixed(1)}，跳空 ${gap.pct.toFixed(1)}%）` : ''}，${act.regime}，库存 ${inv.level}，推送 ${msgs.length} 条；错误 ${errors.length}：${errors.join(' | ')}`);
 }
 
 main().catch(e => { console.error(e); process.exit(1); });
