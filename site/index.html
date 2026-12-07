@@ -90,13 +90,22 @@ details.card>.body{padding:0 14px 12px}
 </header>
 <div class="err" id="err"></div>
 
+<section class="card" id="decide">
+  <div style="font-weight:600;font-size:16px;margin-bottom:4px">我这单怎么做</div>
+  <div class="muted">选好买还是卖、最晚什么时候成交，马上给出做法</div>
+  <div class="muted" style="margin-top:10px">买还是卖？</div>
+  <div class="seg" id="dSide"><button data-v="buy">想买</button><button data-v="sell">想卖</button></div>
+  <div class="muted">最晚什么时候要成交？</div>
+  <div class="seg" id="dH"></div>
+  <div id="dOut"></div>
+</section>
+
 <section class="card concl" id="concl">
   <div class="muted" id="conclDate">今日结论</div>
   <div class="hd" id="conclHd">—</div>
   <div id="alerts"></div>
   <div class="nums"><div><span class="muted">要买</span><b id="cBuy">—</b><span class="muted" id="cBuyS"></span></div><div><span class="muted">要卖</span><b id="cSell">—</b><span class="muted" id="cSellS"></span></div></div>
   <ul id="conclList"></ul>
-  <div style="margin-top:6px"><a href="#decide" id="toDecide" style="color:var(--gold);font-size:14px">按你这单算：想买还是想卖、几天内成交 ↓</a></div>
 </section>
 <div class="sec-title">依据（点开查看）</div>
 
@@ -147,16 +156,6 @@ details.card>.body{padding:0 14px 12px}
   <div class="muted" style="margin-bottom:4px">实线收盘 · 虚线 50 日线</div>
   <div id="chart"></div>
 </div></details>
-
-<section class="card" id="decide">
-  <div style="font-weight:600;font-size:16px;margin-bottom:4px">按你这单算</div>
-  <div class="muted">看完依据，选两项，生成这单的做法</div>
-  <div class="muted" style="margin-top:10px">这单要做什么？</div>
-  <div class="seg" id="dSide"><button data-v="buy">想买</button><button data-v="sell">想卖</button></div>
-  <div class="muted">多长时间内必须成交？（按交易日）</div>
-  <div class="seg" id="dH"></div>
-  <div id="dOut"></div>
-</section>
 
 <section class="card" id="pay">
   <h2>开通会员</h2>
@@ -223,9 +222,11 @@ function chartSVG(h){
 }
 
 const Decide={v:null,side:null,h:null,
-  init(v){this.v=v;const D=v.decide;if(!D){$('decide').style.display='none';$('toDecide').style.display='none';return}
+  init(v){this.v=v;const D=v.decide;if(!D){$('decide').style.display='none';return}
     try{const s=JSON.parse(localStorage.getItem('ga_decide')||'{}');this.side=s.side||null;this.h=s.h||null}catch(e){}
-    $('dH').innerHTML=D.opts.map(o=>`<button data-v="${o.h}">${esc(o.label)}</button>`).join('');
+    const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),tmr=new Date(Date.parse(bjT+'T00:00:00Z')+864e5).toISOString().slice(0,10);
+    this.lbl=o=>o.deadline===bjT?'今天收盘前':o.deadline===tmr?'明天收盘前':'周'+'日一二三四五六'[new Date(o.deadline+'T00:00:00Z').getUTCDay()]+'收盘前';
+    $('dH').innerHTML=D.opts.map(o=>`<button data-v="${o.h}">${this.lbl(o)}</button>`).join('');
     $('dSide').querySelectorAll('button').forEach(b=>b.onclick=()=>{this.side=b.dataset.v;this.show()});
     $('dH').querySelectorAll('button').forEach(b=>b.onclick=()=>{this.h=+b.dataset.v;this.show()});
     this.show()},
@@ -234,16 +235,16 @@ const Decide={v:null,side:null,h:null,
     $('dH').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===this.h));
     if(!this.side||!this.h){$('dOut').innerHTML='';return}
     const o=D.opts.find(x=>x.h===this.h),r=D[this.side][this.h],buy=this.side==='buy',wd='日一二三四五六'[new Date(o.deadline+'T00:00:00Z').getUTCDay()];
-    const dl=`${o.deadline.slice(5)}（周${wd}）收盘`,base=D.base,bs=base.src==='sge'?'上金所现价':base.src==='est'?'估算现价':'上金所收盘价',y=x=>Math.max(1,Math.round(Math.abs(x)));
+    const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),lb=this.lbl(o),dl=lb.replace('收盘前','收盘'),base=D.base,y=x=>Math.max(1,Math.round(Math.abs(x)));
     const L=[];let big;
-    if(r.rec==='limit'){big=`挂 ${f1(r.price)} 等到 ${dl}`;L.push(`历史上约 ${Math.round(r.fill/10)} 成能成交；算上没成交的情况，平均比现价${buy?'少花':'多卖'}约 ${y(r.gain)} 元/克`);L.push(`${dl}前没成交，就按市价${buy?'补':'卖'}`);}
-    else if(r.rec==='neutral'){big=buy?'现价补货':'现价出货';L.push(`也可以挂 ${f1(r.price)} 碰运气：约 ${Math.round(r.fill/10)} 成能成交，平均和现价差不多，${dl}前没成交按市价${buy?'补':'卖'}`);}
-    else{big=buy?'现价补货':'现价出货';if(r.waitCost>0.5)L.push(`这个期限内${buy?'压价等回落':'挂高等反弹'}，近几年平均反而${buy?'多花':'少卖'}约 ${y(r.waitCost)} 元/克`);else L.push('这个期限内挂单和现价差别不大，现价最省事');}
-    const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),evs=(v.events||[]).filter(e=>e.reactDay&&e.reactDay<=o.deadline&&(e.usDate||e.reactDay)>=bjT);
-    evs.forEach(e=>L.push(`期间有${e.type==='NFP'?'非农':e.type==='FOMC'?'美联储议息':esc(e.name)}（反应看 ${e.reactDay.slice(5)}，波动约平时 ${e.mult} 倍）：大单建议拆两半，事件前一半、反应后一半`));
-    (v.shocks||[]).forEach(x=>{if(x.until>=v.asof.sgeDate)L.push(`突发：${esc(x.title)}，波动偏大，挂单价可能很快被打到或远离`)});
-    const ma=v.price.ma50,near=Math.abs(base.price/ma-1)<0.02;if(near)L.push(`金价离 50 日线（约 ${f0(ma)}）很近，期限内若${D.trendUp?'跌破':'站上'}，买卖做法会切换，留意推送`);
-    $('dOut').innerHTML=`<div class="dres"><div class="muted">${buy?'想买':'想卖'} · ${esc(o.label)}内（截至 ${dl}）· ${D.trendUp?'上升':'下降'}趋势</div><div class="big">${big}</div><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul><div class="muted" style="margin-top:6px">按${bs} ${f1(base.price)} 计算。${esc(D.sample)}，样本约 ${r.n||'—'} 天。未计点差与手续费。</div></div>`;}
+    if(r.rec==='limit'){big=`挂 ${f1(r.price)}，等到${dl}`;L.push(`约 ${Math.round(r.fill/10)} 成能成交；算上没成交的情况，平均每克${buy?'少花':'多卖'}约 ${y(r.gain)} 元`);L.push(`到${dl}还没成交，就按市价${buy?'补货':'出货'}`);}
+    else if(r.rec==='neutral'){big=buy?'现价补货':'现价出货';L.push(`也可以挂 ${f1(r.price)} 试试：约 ${Math.round(r.fill/10)} 成能成交，平均和现价差不多；到${dl}还没成交就按市价${buy?'补':'出'}`);}
+    else{big=buy?'现价补货':'现价出货';if(r.waitCost>0.5)L.push(`这几天${buy?'压价等回落':'挂高等反弹'}，近几年平均反而每克${buy?'多花':'少卖'}约 ${y(r.waitCost)} 元`);else L.push('这几天挂单和现价差别不大，直接成交最省事');}
+    const evs=(v.events||[]).filter(e=>e.reactDay&&e.reactDay<=o.deadline&&(e.usDate||e.reactDay)>=bjT);
+    evs.forEach(e=>L.push(`期间有${e.type==='NFP'?'非农数据':e.type==='FOMC'?'美联储议息':esc(e.name)}（影响看 ${e.reactDay.slice(5)}，当天波动约是平时的 ${e.mult} 倍）：大单分两半，公布前做一半，公布后再做一半`));
+    (v.shocks||[]).forEach(x=>{if(x.until>=v.asof.sgeDate)L.push(`这几天有突发消息（${esc(x.title)}），价格波动大，挂单可能很快成交，也可能越走越远`)});
+    const ma=v.price.ma50,near=Math.abs(base.price/ma-1)<0.02;if(near)L.push(`金价离 50 日线（约 ${f0(ma)}）很近，期间若${D.trendUp?'跌破':'站上'}，做法会变，留意提醒`);
+    $('dOut').innerHTML=`<div class="dres"><div class="muted">${buy?'买':'卖'} · ${lb} · 金价走势${D.trendUp?'偏强':'偏弱'}</div><div class="big">${big}</div><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul><div class="muted" style="margin-top:6px">按现价 ${f1(base.price)}${base.src==='est'?'（估算）':base.src==='close'?'（最近收盘）':''} 计算 · 依据上金所 2018 年以来的行情统计 · 未含点差和手续费</div></div>`;}
 };
 function render(v){
   document.title=v.site.name; $('siteName').textContent=v.site.name;
