@@ -1,9 +1,10 @@
 {
  "reminded": {
-  "NFP2026-12-04": 1
+  "NFP2026-12-04": 1,
+  "FOMC2026-12-09": 1
  },
  "done": {},
- "sgeDate": "2026-12-04",
+ "sgeDate": "2026-12-07",
  "trendUp": false,
  "entryState": "按单采购",
  "rateBase": {
@@ -29,9 +30,9 @@
   "y2": 4.86
  },
  "limits": {
-  "buy": 784.4,
+  "buy": 784.8,
   "sell": null,
-  "from": "2026-12-04"
+  "from": "2026-12-07"
  },
  "shockSeen": {
   "2026-12-03加密货币暴跌、避险买盘": 1
