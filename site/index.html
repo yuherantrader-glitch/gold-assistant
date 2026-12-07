@@ -78,6 +78,13 @@ details.card>.body{padding:0 14px 12px}
 .concl .nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}
 .concl .nums>div{background:var(--gold-bg);border-radius:10px;padding:8px 10px}
 .concl .nums b{display:block;font-size:20px;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.3}
+#concl,[data-sec=action],[data-sec=band],[data-sec=inventory]{display:none!important}
+#decide{border:2px solid var(--gold)}
+.seg2{display:flex;gap:6px;margin:0 0 8px}.seg2 button{flex:1;background:transparent;color:var(--gold);border:1px solid var(--gold);border-radius:10px;padding:8px 6px;font-weight:500}.seg2 button.on{background:var(--gold);color:#fff}
+.dbig{font-size:24px;font-weight:600;line-height:1.3}.dbig small{font-size:14px;font-weight:400;color:var(--ink3);margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 2px 12px}.chips span{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--gold-bg);color:var(--gold)}.chips span.ev{background:#fdf0dc;color:#8a5a00}
+.inv2 .lv{font-size:12px;padding:2px 9px;border-radius:999px}.inv2 .row2{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}.inv2 .row2 .r{margin-left:auto;color:var(--ink3);font-size:13px}
+.pbar{height:6px;background:#eee8da;border-radius:3px;margin-top:6px}.pbar i{display:block;height:6px;border-radius:3px;background:#e0a12a}
 .sec-title{font-size:12px;color:var(--ink3);margin:4px 2px 8px}
 </style>
 </head>
@@ -91,14 +98,12 @@ details.card>.body{padding:0 14px 12px}
 <div class="err" id="err"></div>
 
 <section class="card" id="decide">
-  <div style="font-weight:600;font-size:16px;margin-bottom:4px">我这单怎么做</div>
-  <div class="muted">选好买还是卖、最晚什么时候成交，马上给出做法</div>
-  <div class="muted" style="margin-top:10px">买还是卖？</div>
-  <div class="seg" id="dSide"><button data-v="buy">想买</button><button data-v="sell">想卖</button></div>
-  <div class="muted">最晚什么时候要成交？</div>
-  <div class="seg" id="dH"></div>
-  <div id="dOut"></div>
+  <div class="seg2" id="dSide"><button data-v="buy">买</button><button data-v="sell">卖</button></div>
+  <div class="seg2" id="dH"></div>
+  <div id="dOut"><div class="muted">选好买还是卖、最晚什么时候成交</div></div>
 </section>
+<div class="chips" id="chips"></div>
+<section class="card inv2" id="inv2"></section>
 
 <section class="card concl" id="concl">
   <div class="muted" id="conclDate">今日结论</div>
@@ -107,7 +112,7 @@ details.card>.body{padding:0 14px 12px}
   <div class="nums"><div><span class="muted">要买</span><b id="cBuy">—</b><span class="muted" id="cBuyS"></span></div><div><span class="muted">要卖</span><b id="cSell">—</b><span class="muted" id="cSellS"></span></div></div>
   <ul id="conclList"></ul>
 </section>
-<div class="sec-title">依据（点开查看）</div>
+<div class="sec-title">更多数据（点开查看）</div>
 
 <details class="card" data-sec="action"><summary><span class="t">今天怎么做</span><span class="s" id="sum-action"></span></summary><div class="body">
   <div style="margin-bottom:8px"><span class="chip" id="regime">—</span></div>
@@ -123,7 +128,7 @@ details.card>.body{padding:0 14px 12px}
   <div id="bands"></div>
 </div></details>
 
-<details class="card" data-sec="events"><summary><span class="t">近期事件</span><span class="s" id="sum-events"></span></summary><div class="body">
+<details class="card" data-sec="events"><summary><span class="t">议息与事件</span><span class="s" id="sum-events"></span></summary><div class="body">
   <div id="events"></div>
   <details><summary>美联储会议定价（FedWatch 口径） ›</summary><div id="fed" style="margin-top:8px"></div></details>
 </div></details>
@@ -226,6 +231,7 @@ const Decide={v:null,side:null,h:null,
     try{const s=JSON.parse(localStorage.getItem('ga_decide')||'{}');this.side=s.side||null;this.h=s.h||null}catch(e){}
     const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),tmr=new Date(Date.parse(bjT+'T00:00:00Z')+864e5).toISOString().slice(0,10);
     this.lbl=o=>o.deadline===bjT?'今天收盘前':o.deadline===tmr?'明天收盘前':'周'+'日一二三四五六'[new Date(o.deadline+'T00:00:00Z').getUTCDay()]+'收盘前';
+    if(!D.opts.some(o=>o.h===this.h))this.h=null;
     $('dH').innerHTML=D.opts.map(o=>`<button data-v="${o.h}">${this.lbl(o)}</button>`).join('');
     $('dSide').querySelectorAll('button').forEach(b=>b.onclick=()=>{this.side=b.dataset.v;this.show()});
     $('dH').querySelectorAll('button').forEach(b=>b.onclick=()=>{this.h=+b.dataset.v;this.show()});
@@ -233,27 +239,47 @@ const Decide={v:null,side:null,h:null,
   show(){const D=this.v.decide,v=this.v;try{localStorage.setItem('ga_decide',JSON.stringify({side:this.side,h:this.h}))}catch(e){}
     $('dSide').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===this.side));
     $('dH').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===this.h));
-    if(!this.side||!this.h){$('dOut').innerHTML='';return}
-    const o=D.opts.find(x=>x.h===this.h),r=D[this.side][this.h],buy=this.side==='buy',wd='日一二三四五六'[new Date(o.deadline+'T00:00:00Z').getUTCDay()];
-    const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),lb=this.lbl(o),dl=lb.replace('收盘前','收盘'),base=D.base,y=x=>Math.max(1,Math.round(Math.abs(x)));
-    const L=[];let big;
-    if(r.rec==='limit'){big=`挂 ${f1(r.price)}，等到${dl}`;L.push(`约 ${Math.round(r.fill/10)} 成能成交；算上没成交的情况，平均每克${buy?'少花':'多卖'}约 ${y(r.gain)} 元`);L.push(`到${dl}还没成交，就按市价${buy?'补货':'出货'}`);}
-    else if(r.rec==='neutral'){big=buy?'现价补货':'现价出货';L.push(`也可以挂 ${f1(r.price)} 试试：约 ${Math.round(r.fill/10)} 成能成交，平均和现价差不多；到${dl}还没成交就按市价${buy?'补':'出'}`);}
-    else{big=buy?'现价补货':'现价出货';if(r.waitCost>0.5)L.push(`这几天${buy?'压价等回落':'挂高等反弹'}，近几年平均反而每克${buy?'多花':'少卖'}约 ${y(r.waitCost)} 元`);else L.push('这几天挂单和现价差别不大，直接成交最省事');}
-    const evs=(v.events||[]).filter(e=>e.reactDay&&e.reactDay<=o.deadline&&(e.usDate||e.reactDay)>=bjT);
-    evs.forEach(e=>L.push(`期间有${e.type==='NFP'?'非农数据':e.type==='FOMC'?'美联储议息':esc(e.name)}（影响看 ${e.reactDay.slice(5)}，当天波动约是平时的 ${e.mult} 倍）：大单分两半，公布前做一半，公布后再做一半`));
-    (v.shocks||[]).forEach(x=>{if(x.until>=v.asof.sgeDate)L.push(`这几天有突发消息（${esc(x.title)}），价格波动大，挂单可能很快成交，也可能越走越远`)});
-    const ma=v.price.ma50,near=Math.abs(base.price/ma-1)<0.02;if(near)L.push(`金价离 50 日线（约 ${f0(ma)}）很近，期间若${D.trendUp?'跌破':'站上'}，做法会变，留意提醒`);
-    $('dOut').innerHTML=`<div class="dres"><div class="muted">${buy?'买':'卖'} · ${lb} · 金价走势${D.trendUp?'偏强':'偏弱'}</div><div class="big">${big}</div><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul><div class="muted" style="margin-top:6px">按现价 ${f1(base.price)}${base.src==='est'?'（估算）':base.src==='close'?'（最近收盘）':''} 计算 · 依据上金所 2018 年以来的行情统计 · 未含点差和手续费</div></div>`;}
+    if(!this.side||!this.h){$('dOut').innerHTML='<div class="muted">选好买还是卖、最晚什么时候成交</div>';return}
+    const o=D.opts.find(x=>x.h===this.h),r=D[this.side][this.h],buy=this.side==='buy',lb=this.lbl(o),dl=lb.replace('收盘前','收盘'),base=D.base.price,y=x=>Math.max(1,Math.round(Math.abs(x)));
+    const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),evs=(v.events||[]).filter(e=>e.reactDay&&e.reactDay<=o.deadline&&(e.usDate||e.reactDay)>=bjT);
+    const mult=Math.max(1,...evs.map(e=>e.mult),...(v.shocks||[]).filter(x=>x.until>=bjT).map(x=>x.mult)),sh=v.price.sigma/Math.sqrt(252)*Math.sqrt(o.h)*mult,lo=base*(1-sh),hi=base*(1+sh);
+    const act=buy?'补货':'出货';let big,sub,note,lim=null;
+    if(r.rec==='limit'){lim=r.price;big=`挂 ${f0(r.price)}`;sub=`等到${dl}`;note=`约 ${Math.round(r.fill/10)} 成能成交，平均每克${buy?'少花':'多卖'}约 ${y(r.gain)} 元；没成交到期按市价${act.slice(0,1)}`;}
+    else if(r.rec==='neutral'){lim=r.price;big='现价'+act;sub=`或挂 ${f0(r.price)} 试试`;note=`挂单约 ${Math.round(r.fill/10)} 成能成交，平均和现价差不多；没成交到期按市价${act.slice(0,1)}`;}
+    else{big='现价'+act;sub='';note=r.waitCost>0.5?`${buy?'压价等回落':'挂高等反弹'}，近几年平均反而每克${buy?'多花':'少卖'}约 ${y(r.waitCost)} 元`:'挂单和现价差别不大，直接成交最省事';}
+    const W=330,a=lo-(hi-lo)*0.15,b=hi+(hi-lo)*0.15,X=p=>10+(W-20)*(p-a)/(b-a);
+    let svg=`<svg viewBox="0 0 ${W} 70" width="100%" role="img" aria-label="价格刻度"><rect x="10" y="28" width="${W-20}" height="10" rx="5" fill="#f1ebdd"/><rect x="${X(lo).toFixed(1)}" y="28" width="${(X(hi)-X(lo)).toFixed(1)}" height="10" fill="#e3c98a"/>`
+      +`<text x="${X(lo).toFixed(1)}" y="56" text-anchor="middle" font-size="12" fill="#8a8170">${f0(lo)}</text><text x="${X(hi).toFixed(1)}" y="56" text-anchor="middle" font-size="12" fill="#8a8170">${f0(hi)}</text>`
+      +`<line x1="${X(base).toFixed(1)}" x2="${X(base).toFixed(1)}" y1="18" y2="48" stroke="#2b2620" stroke-width="2"/><text x="${X(base).toFixed(1)}" y="13" text-anchor="middle" font-size="12" fill="#2b2620">现价 ${f0(base)}</text>`;
+    if(lim){const lx=Math.max(10,Math.min(W-10,X(lim)));svg+=`<line x1="${lx.toFixed(1)}" x2="${lx.toFixed(1)}" y1="18" y2="48" stroke="#c0552b" stroke-width="2" stroke-dasharray="3 2"/><text x="${lx.toFixed(1)}" y="68" text-anchor="middle" font-size="12" fill="#c0552b">挂 ${f0(lim)}</text>`;}
+    svg+='</svg>';
+    const src=D.base.src==='est'?'（估算）':D.base.src==='close'?'（收盘价）':'';
+    $('dOut').innerHTML=`<div class="dbig">${big}${sub?`<small>${sub}</small>`:''}</div>${svg}<div class="muted" style="font-size:13px;margin-top:2px">${note}</div><div class="muted" style="font-size:11px;margin-top:4px">深色段 = 到${dl}大概率的价格范围 · 按现价 ${f1(base)}${src} · 不含点差手续费</div>`;}
 };
+function renderExtra(v){
+  const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),cut=new Date(Date.parse(bjT+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);
+  const ch=[];(v.events||[]).filter(e=>e.reactDay&&(e.usDate||e.reactDay)>=bjT&&e.reactDay<=cut).forEach(e=>ch.push(`<span class="ev">${esc(e.reactDay.slice(5))} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':esc(e.name)} · 波动×${e.mult} · 大单拆两半</span>`));
+  (v.shocks||[]).filter(x=>x.until>=bjT).forEach(x=>ch.push(`<span>突发：${esc(x.title.split('、')[0])} · 到 ${esc(x.until.slice(5))}</span>`));
+  $('chips').innerHTML=ch.join('');
+  const inv=v.inventory,en=v.entry,lv=inv.level,ma=v.price.ma50,base=(v.decide&&v.decide.base.price)||v.price.sge;
+  const head=lv==='低库存'?'按单采购，不囤货':lv==='正常库存'?'正常备货':'可以补库，提高库存';
+  const col=lv==='低库存'?'background:#fbe7e3;color:#a33a24':lv==='正常库存'?'background:#eee8da;color:#6b6252':'background:#e2f1e6;color:#2d6b3f';
+  const okP=base>ma,okR=!!en.rateOK,gapY=Math.max(5,Math.round((ma-base)/5)*5),pw=Math.max(4,Math.min(100,100-(ma-base)/ma*1000));
+  const ic=ok=>`<span style="color:${ok?'#2d6b3f':'#b9b09c'};font-size:16px">${ok?'●':'○'}</span>`;
+  $('inv2').innerHTML=`<div style="display:flex;align-items:center"><span class="muted">库存方向（看 1–3 个月）</span><span class="lv" style="margin-left:auto;${col}">${esc(lv)}</span></div>
+  <div style="font-size:18px;font-weight:600;margin:4px 0 2px">${head}</div>
+  <div class="row2">${ic(okP)}站上 50 日线 ${f0(ma)}<span class="r">${okP?'已站上':`差约 ${gapY} 元`}</span></div>${okP?'':`<div class="pbar"><i style="width:${pw.toFixed(0)}%"></i></div>`}
+  <div class="row2">${ic(okR)}美国加息预期降温<span class="r">${okR?'已满足':'未到'}</span></div>
+  <div class="muted" style="font-size:12px;margin-top:8px">两项都满足 → 提示补库${v.cb?' · 长期托底：'+esc((v.cb.text.match(/波兰[^，。]*/)||[''])[0]):''}</div>`;
+}
 function render(v){
   document.title=v.site.name; $('siteName').textContent=v.site.name;
   $('asof').textContent=`收盘 ${v.asof.sgeDate} · 更新 ${v.asof.generatedBJ}`;
   const E=v.price.est,closeT=Date.parse(v.asof.sgeDate+'T07:30:00Z'),fresh=E&&E.time>closeT,c=$('chg'),hm=t=>new Date(t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'});
-  if(fresh){const d=E.price-v.price.sge;$('px').textContent=f1(E.price);$('pxu').textContent=E.src==='sge'?`元/克 · 上金所 Au99.99 ${E.hhmm||hm(E.time)}`:'元/克 · 估算现价';c.textContent=`${d>=0?'+':''}${f1(d)} 元`;c.className='chg '+(d>=0?'up':'dn');
-    $('est').textContent=`上金所 ${v.asof.sgeDate.slice(5)} 收盘 ${f1(v.price.sge)}（${pct(v.price.chgPct)}）`+(E.src==='sge'?' · 行情延迟约 1–2 分钟，页面每小时更新':` · 估算 = 国际现货 × 汇率 + 升贴水 ${E.premium!=null?f1(E.premium):'—'}（${hm(E.time)}），上金所开市后改用真实成交价`);}
+  if(fresh){const d=E.price-v.price.sge;$('px').textContent=f1(E.price);$('pxu').textContent=E.src==='sge'?`元/克 · 上金所 Au99.99 ${E.hhmm||hm(E.time)}`:`元/克 · 估算 ${hm(E.time)}`;c.textContent=`${d>=0?'+':''}${f1(d)} 元`;c.className='chg '+(d>=0?'up':'dn');
+    $('est').textContent=`上金所 ${v.asof.sgeDate.slice(5)} 收盘 ${f1(v.price.sge)}`+(E.src==='sge'?'':' · 估算=国际金价×汇率+升贴水');}
   else{$('px').textContent=f1(v.price.sge);$('pxu').textContent='元/克 · 上金所 Au99.99 收盘';c.textContent=pct(v.price.chgPct);c.className='chg '+(v.price.chgPct>=0?'up':'dn');$('est').textContent='';}
-  Decide.init(v);
+  Decide.init(v);renderExtra(v);
   if(v.asof.errors&&v.asof.errors.length){const e=$('err');e.style.display='block';e.textContent='部分数据未更新：'+v.asof.errors.slice(0,3).join('；')}
 
   const a=v.action,up=v.price.gapPct>0; $('regime').textContent=a.regime; $('regime').className='chip '+(up?'up':'dn');
