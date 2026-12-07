@@ -292,9 +292,10 @@ async function main() {
   // ---------- 推送判断（先结论，后说明这次为什么推送） ----------
   const st = readJ(STATE_PATH, {}); const msgs = []; const newDay = st.sgeDate !== last.d;
   const cc = G.conclusion(inv, entry, act, view.events);
-  if (gap && !act.sell.price && gap.pct > 0) cc.sell = `高开直接出货（比收盘高 ${gap.pct.toFixed(1)}%）`;
-  if (gap && !act.buy.price && gap.pct < 0) cc.buy = `低开直接补货（比收盘低 ${(-gap.pct).toFixed(1)}%）`;
-  if (gap) cc.lines.unshift(`异动：盘中估算 ${f1(gap.est)}，较 ${gap.baseDate.slice(5)} 收盘${gap.pct > 0 ? '高' : '低'} ${Math.abs(gap.pct).toFixed(1)}%，挂单价已按估算价重算`);
+  const gY = gap ? `约 ${Math.max(5, Math.round(Math.abs(gap.est - gap.base) / 5) * 5)} 元` : '';
+  if (gap && !act.sell.price && gap.pct > 0) cc.sell = `高开直接出货（预计高${gY}）`;
+  if (gap && !act.buy.price && gap.pct < 0) cc.buy = `低开直接补货（预计低${gY}）`;
+  if (gap) cc.lines.unshift(`异动：估算现价比 ${gap.baseDate.slice(5)} 收盘${gap.pct > 0 ? '高' : '低'}${gY}，挂单价已按估算价重算`);
   const pageUrl = (CFG.site && CFG.site.url) || 'https://yuherantrader-glitch.github.io/gold-assistant/';
   const card = why => [
     `**【结论】${cc.head}**`,
@@ -315,7 +316,7 @@ async function main() {
   }
   st.shockSeen = st.shockSeen || {};
   for (const x of shocks) { const k = x.date + x.title; if (!st.shockSeen[k]) { st.shockSeen[k] = 1; msgs.push([`突发：${x.title}`, `${x.note || ''}${x.note ? '。' : ''}${x.until} 前价格区间按 ${x.mult} 倍波动放宽；库存结论仍按趋势和利率预期判断，不因单条消息改变。`]); } }
-  if (gap) { const k = gap.baseDate + (gap.pct > 0 ? '+' : '-'); if (st.gapSeen !== k) { st.gapSeen = k; msgs.push([`异动：预计${gap.pct > 0 ? '高' : '低'}开 ${Math.abs(gap.pct).toFixed(1)}%`, `上金所 ${gap.baseDate} 收盘 ${f1(gap.base)} 元后，国际金价与汇率变动，盘中估算 ${f1(gap.est)} 元（约 ${Math.abs(gap.z).toFixed(1)} 个日波动）。挂单价已按估算价重算；${gap.toMa50Pct < 0 ? `离 50 日线还差 ${(-gap.toMa50Pct).toFixed(1)}%` : `在 50 日线上方 ${gap.toMa50Pct.toFixed(1)}%`}${(gap.toMa50Pct > 0) !== trendUp ? '，若收盘守住，买卖做法将切换' : '，库存结论不变'}。`]); } }
+  if (gap) { const k = gap.baseDate + (gap.pct > 0 ? '+' : '-'); if (st.gapSeen !== k) { st.gapSeen = k; msgs.push([`异动：预计${gap.pct > 0 ? '高' : '低'}开${gY}`, `上金所 ${gap.baseDate} 收盘 ${f1(gap.base)} 元后，国际金价与汇率变动，估算现价比收盘${gap.pct > 0 ? '高' : '低'}${gY}（波动明显大于平时）。挂单价已按估算价重算；${gap.toMa50Pct < 0 ? `离 50 日线（约 ${ma50[n - 1].toFixed(0)}）还差约 ${Math.max(5, Math.round((ma50[n - 1] - gap.est) / 5) * 5)} 元` : `已在 50 日线（约 ${ma50[n - 1].toFixed(0)}）上方`}${(gap.toMa50Pct > 0) !== trendUp ? '，若收盘守住，买卖做法将切换' : '，库存结论不变'}。`]); } }
   if (st.limits && newDay) { const L = st.limits; if (L.buy && last.l <= L.buy) msgs.push(['买入挂单价已到', `${last.d} 最低 ${f1(last.l)} 元，已触及买入挂单价 ${f1(L.buy)} 元。`]); if (L.sell && last.h >= L.sell) msgs.push(['卖出挂单价已到', `${last.d} 最高 ${f1(last.h)} 元，已触及卖出挂单价 ${f1(L.sell)} 元。`]); }
   const ra = G.rateAlerts(fw, nomLast?.y2, st.rateBase); if (ra.alerts.length) msgs.push([`利率预期${ra.alerts[0].type}`, `${ra.alerts.map(a => a.text).join('；')}。${ra.alerts[0].type === '偏鸽' ? '偏鸽是加库存的条件之一，还需金价站上 50 日线，以收盘后数据为准。' : '偏鹰冲击当天金价常反向、波动放大，但历史上没有 5–20 日的延续，不追空。'}下次议息：${fw[0] ? fw[0].date + '，累计定价 ' + (fw[0].cumBp > 0 ? '+' : '') + fw[0].cumBp.toFixed(0) + 'bp' : '—'}。`]);
 
