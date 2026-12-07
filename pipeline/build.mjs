@@ -47,6 +47,56 @@ async function fetchSGE() {
   if (cache.length) errors.push('上金所：使用缓存'); return cache;
 }
 
+// 上金所分时（官网分时图接口，延迟约 1–2 分钟）：返回最新价与数据时间（北京）
+async function fetchSgeLive() {
+  const t = await http('https://www.sge.com.cn/graph/quotations', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', Referer: 'https://www.sge.com.cn/' }, body: 'instid=Au99.99' });
+  const j = JSON.parse(t); const i = j.times.indexOf(j.now); const p = +j.data[i];
+  const m = /(\d{4})年(\d{2})月(\d{2})日 (\d{2}):(\d{2}):(\d{2})/.exec(j.delaystr || ''); if (!m || !(p > 0)) return null;
+  const time = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+08:00`);
+  return { price: p, time, hhmm: j.now, high: j.max, low: j.min };
+}
+
+// 按期限的执行规则回测：rows = [{d,o,c,l,h}]（上金所 Au99.99 日线，按日期升序）
+// 返回 { buy|sell: { up|down: { h: { best:{k,gain,better,fill,n}, all:[...] } } } }
+function horizonTable(rows, opt = {}) {
+  const H = opt.H || [1, 2, 3, 5, 10], K = opt.K || [0.25, 0.5, 1], from = opt.from || '2018-01-01', recent = opt.recent || '2022-01-01';
+  const c = rows.map(r => r.c), n = rows.length;
+  const lr = c.map((x, i) => i ? Math.log(x / c[i - 1]) : 0);
+  const sd = (i, k) => { let s = 0, s2 = 0; for (let t = i - k; t < i; t++) { s += lr[t]; s2 += lr[t] * lr[t]; } const m = s / k; return Math.sqrt(Math.max(0, s2 / k - m * m) * k / (k - 1)); };
+  let run = 0; const ma = []; for (let i = 0; i < n; i++) { run += c[i]; if (i >= 50) run -= c[i - 50]; ma.push(i >= 49 ? run / 50 : NaN); }
+  const acc = {};
+  const add = (side, reg, h, k, g, filled, isRecent) => {
+    const key = `${side}|${reg}|${h}|${k}`; const a = acc[key] || (acc[key] = { n: 0, g: 0, b: 0, f: 0, rn: 0, rg: 0 });
+    a.n++; a.g += g; if (g > 0) a.b++; if (filled) a.f++; if (isRecent) { a.rn++; a.rg += g; }
+  };
+  for (let i = 260; i < n - 1; i++) {
+    if (rows[i].d < from) continue;
+    const sigD = 0.5 * sd(i + 1, 20) + 0.5 * sd(i + 1, 250); // 日波动（含当天）
+    const reg = c[i] > ma[i] ? 'up' : 'down'; const isRecent = rows[i].d >= recent;
+    for (const h of H) {
+      if (i + h >= n) continue;
+      const sh = sigD * Math.sqrt(h); let lo = Infinity, hi = -Infinity;
+      for (let t = i + 1; t <= i + h; t++) { lo = Math.min(lo, rows[t].l); hi = Math.max(hi, rows[t].h); }
+      const endC = c[i + h];
+      for (const k of K) {
+        const lb = c[i] * (1 - k * sh), ls = c[i] * (1 + k * sh);
+        const fb = lo <= lb, fs = hi >= ls;
+        add('buy', reg, h, k, fb ? (c[i] - lb) / c[i] : (c[i] - endC) / c[i], fb, isRecent);
+        add('sell', reg, h, k, fs ? (ls - c[i]) / c[i] : (endC - c[i]) / c[i], fs, isRecent);
+      }
+    }
+  }
+  const out = {};
+  for (const side of ['buy', 'sell']) { out[side] = {}; for (const reg of ['up', 'down']) { out[side][reg] = {}; for (const h of H) {
+    const all = K.map(k => { const a = acc[`${side}|${reg}|${h}|${k}`]; return a && { k, n: a.n, gain: a.g / a.n * 100, better: a.b / a.n * 100, fill: a.f / a.n * 100, rgain: a.rn ? a.rg / a.rn * 100 : null, rn: a.rn }; }).filter(Boolean);
+    // 只有全样本与 2022 年后都为正的挂单距离才采用；否则现价成交
+    const ok = all.filter(x => x.gain > 0.02 && x.rgain != null && x.rgain > 0.02 && x.n >= 100);
+    const best = ok.sort((a, b) => b.gain - a.gain)[0] || null;
+    out[side][reg][h] = { best, all };
+  } } }
+  return out;
+}
+
 async function fetchTreasury(kind) { // kind: nominal | real
   const type = kind === 'real' ? 'daily_treasury_real_yield_curve' : 'daily_treasury_yield_curve';
   const cp = path.join(CACHE, `treasury_${kind}.json`); const cache = readJ(cp, {});
@@ -176,11 +226,12 @@ const f0 = x => x == null ? '—' : Math.round(x).toLocaleString('en-US');
 const pct = (x, d = 1) => x == null ? '—' : `${x > 0 ? '+' : ''}${x.toFixed(d)}%`;
 
 async function main() {
-  const [sge, tNom, tReal, gc, fx, dxy, zq, effr, sentiList, bench, gcH, fxH] = await Promise.all([
+  const [sge, tNom, tReal, gc, fx, dxy, zq, effr, sentiList, bench, gcH, fxH, sgeLive] = await Promise.all([
     fetchSGE(), fetchTreasury('nominal'), fetchTreasury('real'),
     safe('Yahoo GC=F', () => yahoo('GC=F'), null), safe('Yahoo CNY=X', () => yahoo('CNY=X'), null), safe('Yahoo DXY', () => yahoo('DX-Y.NYB'), null),
     fetchZQ(), fetchEFFR(), fetchSentiment(),
     fetchBench(), safe('Yahoo GC=F 小时线', () => yahooHourly('GC=F'), null), safe('Yahoo CNY=X 小时线', () => yahooHourly('CNY=X'), null),
+    safe('上金所分时', fetchSgeLive, null),
   ]);
   if (!sge.length) throw new Error('没有上金所数据，无法生成');
 
@@ -263,6 +314,12 @@ async function main() {
     }
   }
 
+  // 上金所实时价：开市时（数据时间在 20 分钟内、且晚于最近收盘）优先于估算价
+  const closeT = Date.parse(last.d + 'T07:30:00Z');
+  const live = sgeLive && Date.now() - sgeLive.time < 20 * 60e3 && sgeLive.time > closeT ? sgeLive : null;
+  if (live) est = { ...(est || {}), price: live.price, time: live.time, src: 'sge', hhmm: live.hhmm };
+  else if (est) est.src = 'est';
+
   // 跳空异动：上金所收盘后国际金价 / 汇率大幅变动，盘中估算偏离收盘超过 1.5 个日波动时，价位改按估算价重算
   let gap = null, act = action, bd5 = b5, bd20 = b20;
   if (est && Number.isFinite(est.price) && est.time > Date.parse(last.d + 'T07:30:00Z')) {
@@ -274,6 +331,28 @@ async function main() {
     }
   }
 
+  // 决策：想买 / 想卖 × 期限（交易日）→ 现价成交还是挂单；数字来自上金所 2018 年以来的回测
+  const HZ = horizonTable(sge, { H: [1, 2] });
+  const useEst = est && est.time > closeT;
+  const baseP = useEst ? est.price : last.c, sigD = sig / Math.sqrt(252), reg = trendUp ? 'up' : 'down';
+  const bjNow = new Date(Date.now() + 8 * 3600e3), dToday = bjNow.toISOString().slice(0, 10), minsBJ = bjNow.getUTCHours() * 60 + bjNow.getUTCMinutes();
+  const tdays = []; { const d = new Date(dToday + 'T00:00:00Z'); const ok = s => { const w = new Date(s + 'T00:00:00Z').getUTCDay(); return w && w < 6 && !hol.has(s); };
+    if (ok(dToday) && minsBJ < 15 * 60 + 30) tdays.push(dToday); while (tdays.length < 10) { d.setUTCDate(d.getUTCDate() + 1); const s = d.toISOString().slice(0, 10); if (ok(s)) tdays.push(s); } }
+  const pickK = all => { const ok = all.filter(x => x.n >= 100 && x.rgain != null && Math.min(x.gain, x.rgain) >= 0.08); if (!ok.length) return null;
+    const sc = x => Math.min(x.gain, x.rgain); const top = Math.max(...ok.map(sc)); return ok.filter(x => sc(x) >= top - 0.03).sort((a, b) => b.fill - a.fill)[0]; };
+  const decide = { base: { price: baseP, src: useEst ? est.src : 'close', time: useEst ? est.time : null }, trendUp, opts: [], buy: {}, sell: {}, sample: '上金所 Au99.99，2018 年起；挂单距离按当前波动换算' };
+  for (const [h, lb] of [[1, '今天'], [2, '2 天']]) {
+    const dl = tdays[h - 1]; decide.opts.push({ h, label: h === 1 && dl !== dToday ? '下一交易日' : lb, deadline: dl });
+    for (const side of ['buy', 'sell']) {
+      const all = HZ[side][reg][h].all, sh = sigD * Math.sqrt(h), sgn = side === 'buy' ? -1 : 1;
+      const k5 = all.find(x => x.k === 0.5), b = pickK(all);
+      const yuan = g => g / 100 * baseP;
+      if (b) decide[side][h] = { rec: 'limit', k: b.k, price: baseP * (1 + sgn * b.k * sh), fill: b.fill, better: b.better, gain: yuan(b.gain), n: b.n };
+      else if (k5 && Math.abs(k5.gain) < 0.05 && Math.abs(k5.rgain) < 0.05) decide[side][h] = { rec: 'neutral', k: 0.5, price: baseP * (1 + sgn * 0.5 * sh), fill: k5.fill, gain: yuan(k5.gain), n: k5.n };
+      else decide[side][h] = { rec: 'now', waitCost: k5 && k5.rgain != null ? yuan(-k5.rgain) : null, n: k5 && k5.n };
+    }
+  }
+
   const view = {
     asof: { generated: new Date().toISOString(), generatedBJ: bjTime.format(new Date()), sgeDate: last.d, usDate: nomLast?.d, errors },
     site: CFG.site,
@@ -281,7 +360,7 @@ async function main() {
     price: { sge: last.c, prev: prev.c, chgPct: (last.c / prev.c - 1) * 100, high: last.h, low: last.l, ma50: ma50[n - 1], gapPct: (last.c / ma50[n - 1] - 1) * 100, sigma: sig, est },
     action: act, actionClose: gap ? action : null, gap,
     band: { d5: bd5, d20: bd20, cover: G.STATS.bandCover, center: gap ? 'est' : 'close' },
-    shocks, cb: CFG.cb || null,
+    shocks, cb: CFG.cb || null, decide,
     events: evAll.filter(e => (e.reactDay || e.usDate) <= fut[9]).map(e => ({ ...e, inWindow5: fut.slice(0, 5).includes(e.reactDay) })),
     fed: { target: CFG.fed.target, effr, y2: nomLast?.y2, y2chgBp: nomLast && nomPrev ? (nomLast.y2 - nomPrev.y2) * 100 : null, m3: nomLast?.m3, meetings: fw.slice(0, 6) },
     entry, steps: { d: stD[n - 1], w: stepW, names: G.STEP_NAMES },
