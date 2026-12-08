@@ -84,6 +84,8 @@ details.card>.body{padding:0 14px 12px}
 .dbig{font-size:24px;font-weight:600;line-height:1.3}.dbig small{font-size:14px;font-weight:400;color:var(--ink3);margin-left:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 2px 12px}.chips span{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--gold-bg);color:var(--gold)}.chips span.ev{background:#fdf0dc;color:#8a5a00}
 .inv2 .lv{font-size:12px;padding:2px 9px;border-radius:999px}.inv2 .row2{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px}.inv2 .row2 .r{margin-left:auto;color:var(--ink3);font-size:13px}
+.lvr{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:15px}.lvr .lp{width:44px;font-weight:600}.lvr .lb{flex:1;height:10px;background:#f1ebdd;border-radius:5px;overflow:hidden}.lvr .lb i{display:block;height:10px;background:#e3c98a}.lvr .lq{width:40px;text-align:right;color:var(--ink3)}.lvr.best .lb i{background:#c0552b}.lvr.best .lp,.lvr.best .lq{color:#c0552b;font-weight:600}
+.trow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.trow span{font-size:13px;padding:3px 8px;border-radius:12px;background:#f1ebdd;color:#6b6252}.trow span.ok{background:#e2f1e6;color:#2d6b3f}
 .pbar{height:6px;background:#eee8da;border-radius:3px;margin-top:6px}.pbar i{display:block;height:6px;border-radius:3px;background:#e0a12a}
 .sec-title{font-size:12px;color:var(--ink3);margin:4px 2px 8px}
 </style>
@@ -102,6 +104,7 @@ details.card>.body{padding:0 14px 12px}
   <div class="seg2" id="dH"></div>
   <div id="dOut"><div class="muted">选好买还是卖、最晚什么时候成交</div></div>
 </section>
+<section class="card" id="trk"></section>
 <div class="chips" id="chips"></div>
 <section class="card inv2" id="inv2"></section>
 
@@ -227,7 +230,7 @@ function chartSVG(h){
 }
 
 const Decide={v:null,side:null,h:null,
-  init(v){this.v=v;const D=v.decide;if(!D){$('decide').style.display='none';return}
+  init(v){this.v=v;const D=v.decide;if(!D||!D.opts){$('decide').style.display='none';return}
     try{const s=JSON.parse(localStorage.getItem('ga_decide')||'{}');this.side=s.side||null;this.h=s.h||null}catch(e){}
     const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),tmr=new Date(Date.parse(bjT+'T00:00:00Z')+864e5).toISOString().slice(0,10);
     this.lbl=o=>o.deadline===bjT?'今天收盘前':o.deadline===tmr?'明天收盘前':'周'+'日一二三四五六'[new Date(o.deadline+'T00:00:00Z').getUTCDay()]+'收盘前';
@@ -235,26 +238,28 @@ const Decide={v:null,side:null,h:null,
     $('dH').innerHTML=D.opts.map(o=>`<button data-v="${o.h}">${this.lbl(o)}</button>`).join('');
     $('dSide').querySelectorAll('button').forEach(b=>b.onclick=()=>{this.side=b.dataset.v;this.show()});
     $('dH').querySelectorAll('button').forEach(b=>b.onclick=()=>{this.h=+b.dataset.v;this.show()});
-    this.show()},
-  show(){const D=this.v.decide,v=this.v;try{localStorage.setItem('ga_decide',JSON.stringify({side:this.side,h:this.h}))}catch(e){}
+    this.show();this.track()},
+  show(){const D=this.v.decide;try{localStorage.setItem('ga_decide',JSON.stringify({side:this.side,h:this.h}))}catch(e){}
     $('dSide').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===this.side));
     $('dH').querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.v===this.h));
     if(!this.side||!this.h){$('dOut').innerHTML='<div class="muted">选好买还是卖、最晚什么时候成交</div>';return}
-    const o=D.opts.find(x=>x.h===this.h),r=D[this.side][this.h],buy=this.side==='buy',lb=this.lbl(o),dl=lb.replace('收盘前','收盘'),base=D.base.price,y=x=>Math.max(1,Math.round(Math.abs(x)));
-    const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),evs=(v.events||[]).filter(e=>e.reactDay&&e.reactDay<=o.deadline&&(e.usDate||e.reactDay)>=bjT);
-    const mult=Math.max(1,...evs.map(e=>e.mult),...(v.shocks||[]).filter(x=>x.until>=bjT).map(x=>x.mult)),sh=v.price.sigma/Math.sqrt(252)*Math.sqrt(o.h)*mult,lo=base*(1-sh),hi=base*(1+sh);
-    const act=buy?'补货':'出货';let big,sub,note,lim=null;
-    if(r.rec==='limit'){lim=r.price;big=`挂 ${f0(r.price)}`;sub=`等到${dl}`;note=`约 ${Math.round(r.fill/10)} 成能成交，平均每克${buy?'少花':'多卖'}约 ${y(r.gain)} 元；没成交到期按市价${act.slice(0,1)}`;}
-    else if(r.rec==='neutral'){lim=r.price;big='现价'+act;sub=`或挂 ${f0(r.price)} 试试`;note=`挂单约 ${Math.round(r.fill/10)} 成能成交，平均和现价差不多；没成交到期按市价${act.slice(0,1)}`;}
-    else{big='现价'+act;sub='';note=r.waitCost>0.5?`${buy?'压价等回落':'挂高等反弹'}，近几年平均反而每克${buy?'多花':'少卖'}约 ${y(r.waitCost)} 元`:'挂单和现价差别不大，直接成交最省事';}
-    const W=330,a=lo-(hi-lo)*0.15,b=hi+(hi-lo)*0.15,X=p=>10+(W-20)*(p-a)/(b-a);
-    let svg=`<svg viewBox="0 0 ${W} 70" width="100%" role="img" aria-label="价格刻度"><rect x="10" y="28" width="${W-20}" height="10" rx="5" fill="#f1ebdd"/><rect x="${X(lo).toFixed(1)}" y="28" width="${(X(hi)-X(lo)).toFixed(1)}" height="10" fill="#e3c98a"/>`
-      +`<text x="${X(lo).toFixed(1)}" y="56" text-anchor="middle" font-size="12" fill="#8a8170">${f0(lo)}</text><text x="${X(hi).toFixed(1)}" y="56" text-anchor="middle" font-size="12" fill="#8a8170">${f0(hi)}</text>`
-      +`<line x1="${X(base).toFixed(1)}" x2="${X(base).toFixed(1)}" y1="18" y2="48" stroke="#2b2620" stroke-width="2"/><text x="${X(base).toFixed(1)}" y="13" text-anchor="middle" font-size="12" fill="#2b2620">现价 ${f0(base)}</text>`;
-    if(lim){const lx=Math.max(10,Math.min(W-10,X(lim)));svg+=`<line x1="${lx.toFixed(1)}" x2="${lx.toFixed(1)}" y1="18" y2="48" stroke="#c0552b" stroke-width="2" stroke-dasharray="3 2"/><text x="${lx.toFixed(1)}" y="68" text-anchor="middle" font-size="12" fill="#c0552b">挂 ${f0(lim)}</text>`;}
-    svg+='</svg>';
+    const o=D.opts.find(x=>x.h===this.h),r=D[this.side][this.h],buy=this.side==='buy',dl=this.lbl(o).replace('收盘前','收盘'),base=D.base.price,act=buy?'补货':'出货',y=x=>Math.max(1,Math.round(Math.abs(x)));
+    const L=r.levels||[],b=L.find(x=>x.p===r.best);let big,sub;
+    if(b){big=`挂 ${b.p}`;sub=`约 ${Math.round(b.prob/10)} 成能成交 · 平均每克${buy?'少花':'多卖'}约 ${y(b.gain)} 元`;}
+    else{big='现价'+act;sub=r.waitCost?`${buy?'压价':'挂高'}等，平均反而${buy?'多花':'少卖'}约 ${y(r.waitCost)} 元`:'挂单平均没有明显优势';}
+    const rows=L.map(x=>`<div class="lvr${x.p===r.best?' best':''}"><span class="lp">${x.p}</span><span class="lb"><i style="width:${x.prob}%"></i></span><span class="lq">${x.prob}%</span></div>`).join('');
     const src=D.base.src==='est'?'（估算）':D.base.src==='close'?'（收盘价）':'';
-    $('dOut').innerHTML=`<div class="dbig">${big}${sub?`<small>${sub}</small>`:''}</div>${svg}<div class="muted" style="font-size:13px;margin-top:2px">${note}</div><div class="muted" style="font-size:11px;margin-top:4px">深色段 = 到${dl}大概率的价格范围 · 按现价 ${f1(base)}${src} · 不含点差手续费</div>`;}
+    $('dOut').innerHTML=`<div class="dbig">${big}</div><div class="muted" style="font-size:13px;margin:2px 0 10px">${sub}</div>`
+      +(L.length?`<div class="muted" style="font-size:12px;margin-bottom:4px">到${dl}能${buy?'跌到':'涨到'}这个价的概率</div>${rows}`:'<div class="muted">离收盘太近，挂单基本没有成交机会</div>')
+      +`<div class="muted" style="font-size:11px;margin-top:8px">现价 ${f1(base)}${src}${o.mult>1.05?` · 含议息波动×${o.mult.toFixed(1)}`:''} · 没成交到期按市价 · 不含点差手续费</div>`;},
+  track(){const T=this.v.decide.track,el=$('trk');if(!T){el.style.display='none';return}
+    const row=(r,live)=>{const s=r.sell.map(([p,q])=>`<span class="${r.hi!=null&&r.hi>=p?'ok':'no'}">卖 ${p}（${q}%）${r.hi!=null&&r.hi>=p?'✓':live?'…':'✗'}</span>`),bb=r.buy.map(([p,q])=>`<span class="${r.lo!=null&&r.lo<=p?'ok':'no'}">买 ${p}（${q}%）${r.lo!=null&&r.lo<=p?'✓':live?'…':'✗'}</span>`);
+      return `<div class="trow">${s.concat(bb).join('')}</div><div class="muted" style="font-size:12px">${live?'目前':'实际'}最高 ${r.hi!=null?f1(r.hi):'—'} · 最低 ${r.lo!=null?f1(r.lo):'—'}</div>`};
+    let h='<div style="display:flex;align-items:baseline"><b>价位对账</b>'+(T.levels?`<span class="muted" style="margin-left:auto;font-size:13px">近 ${T.days} 天 ${T.levels} 个价位：预计 ${T.expect}% · 实际 <b style="color:var(--ink)">${T.actual}%</b></span>`:'')+'</div>';
+    if(T.today)h+=`<div class="muted" style="font-size:12px;margin-top:8px">今天 ${T.today.at} 记下的价位（到收盘）</div>`+row(T.today,true);
+    if(T.last)h+=`<div class="muted" style="font-size:12px;margin-top:8px">${T.last.d.slice(5)} 提示的价位</div>`+row(T.last,false);
+    if(!T.today&&!T.last)h+='<div class="muted" style="font-size:13px;margin-top:6px">每个交易日开盘后记下当天价位，收盘后自动核对，结果在这里公开。</div>';
+    el.innerHTML=h;}
 };
 function renderExtra(v){
   const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),cut=new Date(Date.parse(bjT+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);
