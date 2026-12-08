@@ -251,7 +251,7 @@ const Decide={v:null,side:null,h:null,
     const rows=L.map(x=>`<div class="lvr${x.p===r.best?' best':''}"><span class="lp">${x.p}</span><span class="lb"><i style="width:${x.prob}%"></i></span><span class="lq">${x.prob}%</span></div>`).join('');
     const src=D.base.src==='est'?'（估算）':D.base.src==='close'?'（收盘价）':'';
     const O=D.opp,oo=O&&O.oos;let ban='';
-    if(O&&O.on)ban=`<div class="oppb"><b>今天偏涨</b>${O.reasons.length?' · '+O.reasons.join('、'):''}<div>${buy?`这类日子压价等回落更难成交（2022 年以来同类日子 ${oo.buyHalf}% 能跌到，平时 ${oo.buyHalfBase}%），能现价补就现价补`:`这类日子更容易卖到高价（2022 年以来同类日子 ${oo.sellHalf}% 能涨过半个波动，平时 ${oo.sellHalfBase}%），可以挂高一点`}</div></div>`;
+    if(O&&O.on)ban=`<div class="oppb"><b>今天偏涨</b>${O.reasons.length?' · '+O.reasons.join('、'):''}<div>${buy?`这类日子压价等回落更难成交（2022 年以来国际金价同类日子 ${oo.buyHalf}% 能跌到，平时 ${oo.buyHalfBase}%），能现价补就现价补`:`这类日子更容易卖到高价（2022 年以来国际金价同类日子 ${oo.sellHalf}% 能涨过半个波动，平时 ${oo.sellHalfBase}%），可以挂高一点`}</div></div>`;
     $('dOut').innerHTML=ban+`<div class="dbig">${big}</div><div class="muted" style="font-size:13px;margin:2px 0 10px">${sub}</div>`
       +(L.length?`<div class="muted" style="font-size:12px;margin-bottom:4px">到${dl}能${buy?'跌到':'涨到'}这个价的概率</div>${rows}`:'<div class="muted">离收盘太近，挂单基本没有成交机会</div>')
       +`<div class="muted" style="font-size:11px;margin-top:8px">${O&&!O.on?`今日信号：普通（偏涨评分 ${O.pct} 分位）· `:''}现价 ${f1(base)}${src}${o.mult>1.05?` · 含议息波动×${o.mult.toFixed(1)}`:''} · 没成交到期按市价 · 不含点差手续费</div>`;},
