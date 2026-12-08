@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-08T02:44:11.252Z",
-  "generatedBJ": "12/08 10:44",
+  "generated": "2026-12-08T02:45:32.577Z",
+  "generatedBJ": "12/08 10:45",
   "sgeDate": "2026-12-07",
   "usDate": "2026-12-07",
   "errors": []
@@ -52,13 +52,13 @@
   "gapPct": -5.409180846761341,
   "sigma": 0.3086011661933282,
   "est": {
-   "price": 812,
+   "price": 811.8,
    "premium": 4.882653094857233,
-   "gcLive": 3811.1,
-   "fxLive": 6.6726,
-   "time": 1796697714000,
+   "gcLive": 3812.5,
+   "fxLive": 6.6725,
+   "time": 1796697777000,
    "src": "sge",
-   "hhmm": "10:42"
+   "hhmm": "10:43"
   }
  },
  "action": {
@@ -117,9 +117,9 @@
  },
  "decide": {
   "base": {
-   "price": 812,
+   "price": 811.8,
    "src": "sge",
-   "time": 1796697714000
+   "time": 1796697777000
   },
   "trendUp": false,
   "opts": [
@@ -127,14 +127,14 @@
     "h": 1,
     "label": "今天",
     "deadline": "2026-12-08",
-    "tau": 0.2512310353535353,
+    "tau": 0.24917737373737373,
     "mult": 1
    },
    {
     "h": 2,
     "label": "2 天",
     "deadline": "2026-12-09",
-    "tau": 1.2512310353535354,
+    "tau": 1.2491773484848485,
     "mult": 1
    }
   ],
@@ -143,45 +143,45 @@
     "levels": [
      {
       "p": 810,
-      "prob": 68,
+      "prob": 70,
       "gain": -0.5
      },
      {
       "p": 808,
-      "prob": 48,
+      "prob": 50,
       "gain": -0.3
      },
      {
       "p": 805,
-      "prob": 28,
-      "gain": -0.3
+      "prob": 29,
+      "gain": -0.2
      }
     ],
     "best": null,
     "rec": "now",
-    "waitCost": null
+    "waitCost": 0.5
    },
    "2": {
     "levels": [
      {
       "p": 807,
-      "prob": 69,
+      "prob": 70,
       "gain": -0.5
      },
      {
       "p": 802,
-      "prob": 48,
+      "prob": 49,
       "gain": -0.3
      },
      {
       "p": 797,
-      "prob": 29,
+      "prob": 30,
       "gain": -0.5
      }
     ],
     "best": null,
     "rec": "now",
-    "waitCost": 0.7
+    "waitCost": 0.8
    }
   },
   "sell": {
@@ -189,18 +189,18 @@
     "levels": [
      {
       "p": 814,
-      "prob": 73,
-      "gain": -0.1
-     },
-     {
-      "p": 816,
-      "prob": 52,
+      "prob": 71,
       "gain": 0
      },
      {
+      "p": 816,
+      "prob": 50,
+      "gain": 0.1
+     },
+     {
       "p": 819,
-      "prob": 30,
-      "gain": 0.2
+      "prob": 29,
+      "gain": 0.3
      }
     ],
     "best": null,
@@ -211,17 +211,17 @@
     "levels": [
      {
       "p": 817,
-      "prob": 71,
+      "prob": 70,
       "gain": 0.1
      },
      {
       "p": 822,
-      "prob": 49,
+      "prob": 48,
       "gain": 0.3
      },
      {
       "p": 827,
-      "prob": 31,
+      "prob": 30,
       "gain": 0.6
      }
     ],
