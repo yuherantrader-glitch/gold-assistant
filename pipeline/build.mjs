@@ -53,7 +53,56 @@ async function fetchSgeLive() {
   const j = JSON.parse(t); const i = j.times.indexOf(j.now); const p = +j.data[i];
   const m = /(\d{4})年(\d{2})月(\d{2})日 (\d{2}):(\d{2}):(\d{2})/.exec(j.delaystr || ''); if (!m || !(p > 0)) return null;
   const time = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+08:00`);
-  return { price: p, time, hhmm: j.now, high: j.max, low: j.min };
+  return { price: p, time, hhmm: j.now, high: j.max, low: j.min, date: `${m[1]}-${m[2]}-${m[3]}`, series: j.times.slice(0, i + 1).map((t, k) => [t, +j.data[k]]).filter(x => x[1] > 0) };
+}
+
+// ---------- 价位概率模型（v1.6）----------
+// 一天波动 σ = 0.3 × 黄金波动率指数 GVZ/√252 + 0.7 × 近 20 日振幅法（Parkinson）；
+// 再用最近 3 年上金所日线，按"距离 / σ"统计 1、2 天内摸到的比例（滚动校准，期金 2019–2026 样本外各年偏差 ±1.5pp 内）
+function sigSeries(rows, gvz) {
+  const gd = gvz && gvz.rows ? gvz.rows : []; let j = -1; const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    while (j + 1 < gd.length && gd[j + 1].d < rows[i].d) j++;
+    let pk = null;
+    if (i >= 19) { let s = 0, m = 0; for (let k = i - 19; k <= i; k++) { const r = rows[k]; if (r.h > 0 && r.l > 0 && r.h >= r.l) { s += Math.log(r.h / r.l) ** 2; m++; } } if (m >= 15) pk = Math.sqrt(s / m / (4 * Math.LN2)); }
+    const fresh = j >= 0 && (Date.parse(rows[i].d) - Date.parse(gd[j].d)) <= 6 * 864e5;
+    const gv = fresh ? gd[j].c / 100 / Math.sqrt(252) : null;
+    out.push(pk == null ? null : gv ? 0.3 * gv + 0.7 * pk : pk);
+  }
+  return out;
+}
+const KS = Array.from({ length: 40 }, (_, i) => +(0.1 * (i + 1)).toFixed(1)); // 0.1–4.0 σ
+function touchModel(rows, sg, years = 3, keep = null) {
+  const n = rows.length, from = new Date(Date.parse(rows[n - 1].d) - years * 365.25 * 864e5).toISOString().slice(0, 10);
+  const M = {};
+  for (const h of [1, 2]) {
+    const S = { up: KS.map(() => 0), dn: KS.map(() => 0), gu: KS.map(() => 0), gd: KS.map(() => 0) }; let cnt = 0;
+    for (let i = 0; i < n - h; i++) {
+      if (rows[i].d < from || !sg[i] || (keep && !keep(i))) continue; const c = rows[i].c, s = sg[i];
+      let hi = -Infinity, lo = Infinity; for (let k = 1; k <= h; k++) { hi = Math.max(hi, rows[i + k].h / c - 1); lo = Math.min(lo, rows[i + k].l / c - 1); }
+      const end = (rows[i + h].c / c - 1) / s; hi /= s; lo /= s; cnt++;
+      KS.forEach((k, j) => { if (hi >= k) { S.up[j]++; S.gu[j] += k; } else S.gu[j] += end; if (-lo >= k) { S.dn[j]++; S.gd[j] += k; } else S.gd[j] -= end; });
+    }
+    M[h] = { n: cnt, up: S.up.map(x => x / cnt), dn: S.dn.map(x => x / cnt), gu: S.gu.map(x => x / cnt), gd: S.gd.map(x => x / cnt) };
+  }
+  M.from = from; return M;
+}
+const kInterp = (arr, k) => { if (k <= KS[0]) return arr[0]; if (k >= KS[KS.length - 1]) return arr[arr.length - 1]; const j = Math.min(KS.length - 2, Math.floor(k / 0.1 + 1e-9) - 1), t = (k - KS[j]) / 0.1; return arr[j] * (1 - t) + arr[j + 1] * t; };
+// 从现在到 deadline 当天 15:30 剩余的上金所交易分钟（夜盘 20:00–02:30 属于下一交易日；日盘 9:00–11:30、13:30–15:30）
+function tradingMinutes(nowMs, deadline, isTD) {
+  const sess = []; const d = new Date(deadline + 'T00:00:00Z'); let guard = 0; const days = [];
+  for (let x = new Date(Date.parse(new Date(nowMs + 8 * 3600e3).toISOString().slice(0, 10) + 'T00:00:00Z')); x <= d && guard < 15; x.setUTCDate(x.getUTCDate() + 1), guard++) { const s = x.toISOString().slice(0, 10); if (isTD(s)) days.push(s); }
+  let prevTD = null; { const x = new Date(Date.parse(days[0] || deadline) - 864e5); for (let g = 0; g < 10; g++, x.setUTCDate(x.getUTCDate() - 1)) { const s = x.toISOString().slice(0, 10); if (isTD(s)) { prevTD = s; break; } } }
+  const T = (day, hm) => Date.parse(`${day}T${hm}:00+08:00`);
+  days.forEach((day, i) => { const pv = i ? days[i - 1] : prevTD; if (pv) { const nx = new Date(Date.parse(pv) + 864e5).toISOString().slice(0, 10); sess.push([T(pv, '20:00'), T(nx, '02:30')]); } sess.push([T(day, '09:00'), T(day, '11:30')], [T(day, '13:30'), T(day, '15:30')]); });
+  return sess.reduce((m, [a, b]) => m + Math.max(0, (b - Math.max(a, nowMs)) / 60e3), 0);
+}
+// 某个价位在期限内被摸到的概率与平均改善（元/克，相对现价；没摸到按期限末价格成交）
+function levelStat(M, side, base, price, sigEff1, tau) {
+  const d = side === 'sell' ? price - base : base - price; if (d <= 0) return null;
+  const h = tau <= 1 ? 1 : 2, scale = Math.sqrt(tau / h), sH = base * sigEff1 * scale; // sH：把 h 天的统计缩放到剩余时间
+  const k = d / sH, A = M[h];
+  return { prob: kInterp(side === 'sell' ? A.up : A.dn, k), gain: kInterp(side === 'sell' ? A.gu : A.gd, k) * sH };
 }
 
 // 按期限的执行规则回测：rows = [{d,o,c,l,h}]（上金所 Au99.99 日线，按日期升序）
@@ -226,12 +275,12 @@ const f0 = x => x == null ? '—' : Math.round(x).toLocaleString('en-US');
 const pct = (x, d = 1) => x == null ? '—' : `${x > 0 ? '+' : ''}${x.toFixed(d)}%`;
 
 async function main() {
-  const [sge, tNom, tReal, gc, fx, dxy, zq, effr, sentiList, bench, gcH, fxH, sgeLive] = await Promise.all([
+  const [sge, tNom, tReal, gc, fx, dxy, zq, effr, sentiList, bench, gcH, fxH, sgeLive, gvz] = await Promise.all([
     fetchSGE(), fetchTreasury('nominal'), fetchTreasury('real'),
     safe('Yahoo GC=F', () => yahoo('GC=F'), null), safe('Yahoo CNY=X', () => yahoo('CNY=X'), null), safe('Yahoo DXY', () => yahoo('DX-Y.NYB'), null),
     fetchZQ(), fetchEFFR(), fetchSentiment(),
     fetchBench(), safe('Yahoo GC=F 小时线', () => yahooHourly('GC=F'), null), safe('Yahoo CNY=X 小时线', () => yahooHourly('CNY=X'), null),
-    safe('上金所分时', fetchSgeLive, null),
+    safe('上金所分时', fetchSgeLive, null), safe('Yahoo GVZ', () => yahoo('^GVZ', '5y'), null),
   ]);
   if (!sge.length) throw new Error('没有上金所数据，无法生成');
 
@@ -332,26 +381,60 @@ async function main() {
   }
 
   // 决策：想买 / 想卖 × 期限（交易日）→ 现价成交还是挂单；数字来自上金所 2018 年以来的回测
-  const HZ = horizonTable(sge, { H: [1, 2] });
   const useEst = est && est.time > closeT;
   const baseP = useEst ? est.price : last.c, sigD = sig / Math.sqrt(252), reg = trendUp ? 'up' : 'down';
   const bjNow = new Date(Date.now() + 8 * 3600e3), dToday = bjNow.toISOString().slice(0, 10), minsBJ = bjNow.getUTCHours() * 60 + bjNow.getUTCMinutes();
   const tdays = []; { const d = new Date(dToday + 'T00:00:00Z'); const ok = s => { const w = new Date(s + 'T00:00:00Z').getUTCDay(); return w && w < 6 && !hol.has(s); };
     if (ok(dToday) && minsBJ < 15 * 60 + 30) tdays.push(dToday); while (tdays.length < 10) { d.setUTCDate(d.getUTCDate() + 1); const s = d.toISOString().slice(0, 10); if (ok(s)) tdays.push(s); } }
-  const pickK = all => { const ok = all.filter(x => x.n >= 100 && x.rgain != null && Math.min(x.gain, x.rgain) >= 0.08); if (!ok.length) return null;
-    const sc = x => Math.min(x.gain, x.rgain); const top = Math.max(...ok.map(sc)); return ok.filter(x => sc(x) >= top - 0.03).sort((a, b) => b.fill - a.fill)[0]; };
-  const decide = { base: { price: baseP, src: useEst ? est.src : 'close', time: useEst ? est.time : null }, trendUp, opts: [], buy: {}, sell: {}, sample: '上金所 Au99.99，2018 年起；挂单距离按当前波动换算' };
+  // 价位地图（v1.6）：每个价位在期限内被摸到的概率，滚动校准
+  const isTD = s0 => { const w = new Date(s0 + 'T00:00:00Z').getUTCDay(); return w && w < 6 && !hol.has(s0); };
+  const SG = sigSeries(sge, gvz), M50 = ma50;
+  let TM = touchModel(sge, SG, 5, i => M50[i] != null && (sge[i].c > M50[i]) === trendUp), tmNote = (trendUp ? '50 日线上方' : '50 日线下方') + '的日子，近 5 年';
+  if (TM[1].n < 200) { TM = touchModel(sge, SG, 3); tmNote = '近 3 年全部日子'; }
+  const sig1 = SG[n - 1] || sigD; // 一天波动（比例）
+  const decide = { base: { price: baseP, src: useEst ? est.src : 'close', time: useEst ? est.time : null }, trendUp, opts: [], buy: {}, sell: {},
+    sigma1: sig1, gvz: gvz && gvz.rows.length ? gvz.rows[gvz.rows.length - 1].c : null, calib: { from: TM.from, n: TM[1].n, note: tmNote } };
   for (const [h, lb] of [[1, '今天'], [2, '2 天']]) {
-    const dl = tdays[h - 1]; decide.opts.push({ h, label: h === 1 && dl !== dToday ? '下一交易日' : lb, deadline: dl });
+    const dl = tdays[h - 1]; const mins = tradingMinutes(Date.now(), dl, isTD), tau = Math.max(0.05, mins / 660);
+    const evM = d0 => Math.max(1, ...evAll.filter(e => e.reactDay === d0).map(e => e.mult)); // 突发事件不再叠加：振幅法已含近期实际波动
+    const ms = tdays.slice(0, h).map(evM), mult = Math.sqrt(ms.reduce((a2, m) => a2 + m * m, 0) / ms.length);
+    const sEff = sig1 * mult; decide.opts.push({ h, label: h === 1 && dl !== dToday ? '下一交易日' : lb, deadline: dl, tau, mult });
     for (const side of ['buy', 'sell']) {
-      const all = HZ[side][reg][h].all, sh = sigD * Math.sqrt(h), sgn = side === 'buy' ? -1 : 1;
-      const k5 = all.find(x => x.k === 0.5), b = pickK(all);
-      const yuan = g => g / 100 * baseP;
-      if (b) decide[side][h] = { rec: 'limit', k: b.k, price: baseP * (1 + sgn * b.k * sh), fill: b.fill, better: b.better, gain: yuan(b.gain), n: b.n };
-      else if (k5 && Math.abs(k5.gain) < 0.05 && Math.abs(k5.rgain) < 0.05) decide[side][h] = { rec: 'neutral', k: 0.5, price: baseP * (1 + sgn * 0.5 * sh), fill: k5.fill, gain: yuan(k5.gain), n: k5.n };
-      else decide[side][h] = { rec: 'now', waitCost: k5 && k5.rgain != null ? yuan(-k5.rgain) : null, n: k5 && k5.n };
+      const sgn = side === 'buy' ? -1 : 1, levels = [];
+      const sTau = baseP * sEff * Math.sqrt(tau);
+      for (let p = (sgn > 0 ? Math.ceil : Math.floor)(baseP + sgn * 0.2 * sTau), g = 0; g < 120; g++, p += sgn) {
+        if (sgn < 0 && p >= baseP) continue; const st = levelStat(TM, side, baseP, p, sEff, tau); if (!st) continue;
+        if (st.prob < 0.15) break; if (st.prob <= 0.88) levels.push({ p, prob: st.prob, gain: st.gain });
+      }
+      const pick = []; for (const tgt of [0.7, 0.5, 0.3]) { const c = levels.filter(x => !pick.includes(x)).sort((a, b) => Math.abs(a.prob - tgt) - Math.abs(b.prob - tgt))[0]; if (c && Math.abs(c.prob - tgt) < 0.15) pick.push(c); }
+      if (!pick.length && levels.length) pick.push(levels[0]);
+      pick.sort((a, b) => sgn * (a.p - b.p));
+      const cand = pick.filter(x => x.prob >= 0.4 && x.gain >= 0.5); const best = cand.length ? cand.sort((a, b) => b.gain - a.gain)[0] : null;
+      const nearest = levels[0];
+      decide[side][h] = { levels: pick.map(x => ({ p: x.p, prob: Math.round(x.prob * 100), gain: +x.gain.toFixed(1) })), best: best ? best.p : null,
+        rec: best ? 'limit' : 'now', waitCost: !best && nearest && nearest.gain < -0.5 ? +(-nearest.gain).toFixed(1) : null };
     }
   }
+
+  // 每日对账：每个交易日第一次在日盘开盘后运行时，记下"今天收盘前"的卖 / 买价位；之后用上金所分时最高 / 最低价核对
+  const TRACK_PATH = path.join(ROOT, 'data/track.json'); const track = readJ(TRACK_PATH, { days: [] });
+  const liveOK = sgeLive && sgeLive.date === dToday && sgeLive.time >= Date.parse(dToday + 'T09:01:00+08:00');
+  if (isTD(dToday) && liveOK && minsBJ < 15 * 60 + 20 && !track.days.some(x => x.d === dToday) && decide.opts[0].deadline === dToday) {
+    track.days.push({ d: dToday, at: sgeLive.hhmm, base: sgeLive.price, sell: decide.sell[1].levels.map(x => [x.p, x.prob]), buy: decide.buy[1].levels.map(x => [x.p, x.prob]), hi: null, lo: null, done: false });
+  }
+  for (const r of track.days) {
+    if (r.done) continue;
+    if (sgeLive && sgeLive.date === r.d && sgeLive.series) {
+      const day = sgeLive.series.filter(([t]) => t >= '09:00' && t <= '15:30' && t >= r.at);
+      if (day.length) { r.hi = Math.max(...day.map(x => x[1])); r.lo = Math.min(...day.map(x => x[1])); }
+      if (sgeLive.hhmm >= '15:30' || Date.now() > Date.parse(r.d + 'T15:35:00+08:00')) r.done = r.hi != null;
+    } else if (Date.now() > Date.parse(r.d + 'T15:35:00+08:00')) r.done = true; // 当天没拿到分时：按已记录的为准
+  }
+  track.days = track.days.slice(-250);
+  const scored = track.days.filter(x => x.done && x.hi != null); let nL = 0, pSum = 0, hit = 0;
+  for (const r of scored.slice(-60)) { r.sell.forEach(([p, pr]) => { nL++; pSum += pr; if (r.hi >= p) hit++; }); r.buy.forEach(([p, pr]) => { nL++; pSum += pr; if (r.lo <= p) hit++; }); }
+  decide.track = { last: scored.slice(-1)[0] || null, today: track.days.find(x => x.d === dToday && !x.done) || null, days: scored.slice(-60).length, levels: nL, expect: nL ? Math.round(pSum / nL) : null, actual: nL ? Math.round(hit / nL * 100) : null };
+  if (MODE !== 'test') writeJ(TRACK_PATH, track);
 
   const view = {
     asof: { generated: new Date().toISOString(), generatedBJ: bjTime.format(new Date()), sgeDate: last.d, usDate: nomLast?.d, errors },
