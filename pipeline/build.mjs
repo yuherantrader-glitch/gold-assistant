@@ -73,7 +73,7 @@ function sigSeries(rows, gvz) {
 }
 const KS = Array.from({ length: 40 }, (_, i) => +(0.1 * (i + 1)).toFixed(1)); // 0.1–4.0 σ
 function touchModel(rows, sg, years = 3, keep = null) {
-  const n = rows.length, from = new Date(Date.parse(rows[n - 1].d) - years * 365.25 * 864e5).toISOString().slice(0, 10);
+  const n = rows.length, from = typeof years === 'string' ? years : new Date(Date.parse(rows[n - 1].d) - years * 365.25 * 864e5).toISOString().slice(0, 10);
   const M = {};
   for (const h of [1, 2]) {
     const S = { up: KS.map(() => 0), dn: KS.map(() => 0), gu: KS.map(() => 0), gd: KS.map(() => 0) }; let cnt = 0;
@@ -103,6 +103,30 @@ function levelStat(M, side, base, price, sigEff1, tau) {
   const h = tau <= 1 ? 1 : 2, scale = Math.sqrt(tau / h), sH = base * sigEff1 * scale; // sH：把 h 天的统计缩放到剩余时间
   const k = d / sH, A = M[h];
   return { prob: kInterp(side === 'sell' ? A.up : A.dn, k), gain: kInterp(side === 'sell' ? A.gu : A.gd, k) * sH };
+}
+
+// ---------- 偏涨日评分（v1.8）----------
+// 逻辑回归权重：期金 2015–2021 年拟合（目标：2 天内涨过 +0.5σ），2022–2026 样本外评分前 20% 的日子成交 78% vs 其他 72%
+const OPP_W = { c: 0.46, r: -0.18, up: 0.16, tip: 0.16, dx: -0.02, nq: 0.06, btc: 0.08, vix: 0.12, dropTail: 0.24, jumpTail: 0.27 };
+const OPP_NAME = { r: '金价前一天下跌', up: '上升趋势', tip: '实际利率下降', nq: '美股上涨', btc: '加密货币上涨', vix: '市场波动升温', dropTail: '金价急跌后易反弹', jumpTail: '金价急涨后波动放大', dx: '美元走弱' };
+function oppSeries(Y) { // Y: {gc, tip, nq, btc, vix, dx} 各为 yahoo() 结果
+  if (!Y.gc || !Y.gc.rows || Y.gc.rows.length < 300) return null;
+  const at = (src) => { const m = new Map(); if (src && src.rows) src.rows.forEach(x => m.set(x.d, x.c)); return m; };
+  const T = at(Y.tip), N = at(Y.nq), V = at(Y.vix), X = at(Y.dx), Bs = Y.btc && Y.btc.rows ? Y.btc.rows : [];
+  const bAt = d => { let lo = 0, hi = Bs.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (Bs[m].d <= d) { r = Bs[m].c; lo = m + 1; } else hi = m - 1; } return r; };
+  const g = Y.gc.rows, out = []; const L = i => Math.log(g[i].c / g[i - 1].c); const cl = (x, a) => Math.max(-a, Math.min(a, x));
+  for (let i = 251; i < g.length; i++) {
+    let s20 = 0, s250 = 0; for (let k = i - 19; k <= i; k++) s20 += L(k) ** 2; for (let k = i - 249; k <= i; k++) s250 += L(k) ** 2;
+    const sg = 0.5 * Math.sqrt(s20 / 20) + 0.5 * Math.sqrt(s250 / 250), d = g[i].d, p = g[i - 1].d;
+    let ma = 0; for (let k = i - 49; k <= i; k++) ma += g[k].c; ma /= 50;
+    const rr = (m) => m.has(d) && m.has(p) ? m.get(d) / m.get(p) - 1 : 0;
+    const b0 = bAt(p), b1 = bAt(d), r = L(i) / sg;
+    const f = { r: cl(r, 4), up: g[i].c > ma ? 1 : 0, tip: cl(rr(T) / 0.004, 4), dx: cl(rr(X) / 0.005, 4), nq: cl(N.has(d) && N.has(p) ? Math.log(N.get(d) / N.get(p)) / 0.015 : 0, 4),
+      btc: cl(b0 && b1 ? Math.log(b1 / b0) / 0.05 : 0, 4), vix: cl(rr(V) / 0.1, 4), dropTail: Math.max(0, -r - 1.5), jumpTail: Math.max(0, r - 1.5) };
+    let z = OPP_W.c; for (const k in f) z += OPP_W[k] * f[k];
+    out.push({ d, z, f });
+  }
+  return out;
 }
 
 // 按期限的执行规则回测：rows = [{d,o,c,l,h}]（上金所 Au99.99 日线，按日期升序）
@@ -282,6 +306,7 @@ async function main() {
     fetchBench(), safe('Yahoo GC=F 小时线', () => yahooHourly('GC=F'), null), safe('Yahoo CNY=X 小时线', () => yahooHourly('CNY=X'), null),
     safe('上金所分时', fetchSgeLive, null), safe('Yahoo GVZ', () => yahoo('^GVZ', '5y'), null),
   ]);
+  const [y10gc, y10tip, y10nq, y10btc, y10vix, y10dx] = await Promise.all(['GC=F', 'TIP', '^IXIC', 'BTC-USD', '^VIX', 'DX-Y.NYB'].map(sym => safe(`Yahoo ${sym} 10 年`, () => yahoo(sym, '10y'), null)));
   if (!sge.length) throw new Error('没有上金所数据，无法生成');
 
   const closes = sge.map(x => x.c); const n = sge.length; const last = sge[n - 1], prev = sge[n - 2];
@@ -392,8 +417,28 @@ async function main() {
   let TM = touchModel(sge, SG, 5, i => M50[i] != null && (sge[i].c > M50[i]) === trendUp), tmNote = (trendUp ? '50 日线上方' : '50 日线下方') + '的日子，近 5 年';
   if (TM[1].n < 200) { TM = touchModel(sge, SG, 3); tmNote = '近 3 年全部日子'; }
   const sig1 = SG[n - 1] || sigD; // 一天波动（比例）
+  // 偏涨日：上金所第 i 天收盘后、下一交易日开盘前的美盘信号（美东日期 ≤ 当天的最后一个）
+  const OS = oppSeries({ gc: y10gc, tip: y10tip, nq: y10nq, btc: y10btc, vix: y10vix, dx: y10dx }); let opp = null;
+  if (OS && OS.length > 500) {
+    const zs = OS.map(x => x.z).sort((a2, b2) => a2 - b2), thr = zs[Math.floor(zs.length * 0.8)];
+    const sigAt = []; let j = -1; for (let i = 0; i < n; i++) { while (j + 1 < OS.length && OS[j + 1].d <= sge[i].d) j++; sigAt.push(j >= 0 && (Date.parse(sge[i].d) - Date.parse(OS[j].d)) <= 4 * 864e5 ? OS[j] : null); }
+    const isOpp = i => sigAt[i] && sigAt[i].z >= thr, hasSig = i => !!sigAt[i];
+    const A = touchModel(sge, SG, 8, hasSig), O = touchModel(sge, SG, 8, isOpp);
+    const tA = touchModel(sge, SG, '2022-01-01', i => hasSig(i) && !isOpp(i)), tO = touchModel(sge, SG, '2022-01-01', isOpp); // 样本外检验（权重用 2015–2021 期金拟合）
+    const now = OS[OS.length - 1], pct0 = zs.filter(z => z <= now.z).length / zs.length, on = now.z >= thr && pct0 >= 0.8 && (Date.now() - Date.parse(now.d + 'T21:00:00Z')) < 4 * 864e5;
+    const contrib = Object.keys(now.f).map(k => [k, OPP_W[k] * now.f[k]]).filter(([k, v]) => v > 0.05 && OPP_NAME[k] && k !== 'up').sort((a2, b2) => b2[1] - a2[1]);
+    const pct = Math.round(pct0 * 100);
+    const valid = tO[2].n >= 80 && tO[2].up[4] - tA[2].up[4] >= 0.03; // 上金所样本外确有优势才启用
+    opp = { on: on && valid, raw: on, valid, usDate: now.d, pct, reasons: contrib.slice(0, 3).map(([k]) => OPP_NAME[k]), n: O[1].n,
+      oos: { n: tO[2].n, sellHalf: Math.round(tO[2].up[4] * 100), sellHalfBase: Math.round(tA[2].up[4] * 100), gainS: +(tO[2].gu[4] - tA[2].gu[4]).toFixed(2), buyHalf: Math.round(tO[2].dn[4] * 100), buyHalfBase: Math.round(tA[2].dn[4] * 100), gainB: +(tO[2].gd[4] - tA[2].gd[4]).toFixed(2) } };
+    if (on && valid && O[1].n >= 150) { // 用"偏涨日 − 全部日子"的差修正当前趋势侧的概率表
+      const T2 = { from: TM.from };
+      for (const h of [1, 2]) { T2[h] = { n: TM[h].n }; for (const key of ['up', 'dn', 'gu', 'gd']) T2[h][key] = TM[h][key].map((x, q) => { const v = x + O[h][key][q] - A[h][key][q]; return key === 'up' || key === 'dn' ? Math.max(0.01, Math.min(0.99, v)) : v; }); }
+      TM = T2; tmNote += ' · 偏涨日修正';
+    }
+  }
   const decide = { base: { price: baseP, src: useEst ? est.src : 'close', time: useEst ? est.time : null }, trendUp, opts: [], buy: {}, sell: {},
-    sigma1: sig1, gvz: gvz && gvz.rows.length ? gvz.rows[gvz.rows.length - 1].c : null, calib: { from: TM.from, n: TM[1].n, note: tmNote } };
+    sigma1: sig1, gvz: gvz && gvz.rows.length ? gvz.rows[gvz.rows.length - 1].c : null, calib: { from: TM.from, n: TM[1].n, note: tmNote }, opp };
   for (const [h, lb] of [[1, '今天'], [2, '2 天']]) {
     const dl = tdays[h - 1]; const mins = tradingMinutes(Date.now(), dl, isTD), tau = Math.max(0.05, mins / 660);
     const evM = d0 => Math.max(1, ...evAll.filter(e => e.reactDay === d0).map(e => e.mult)); // 突发事件不再叠加：振幅法已含近期实际波动
@@ -420,7 +465,7 @@ async function main() {
   const TRACK_PATH = path.join(ROOT, 'data/track.json'); const track = readJ(TRACK_PATH, { days: [] });
   const liveOK = sgeLive && sgeLive.date === dToday && sgeLive.time >= Date.parse(dToday + 'T09:01:00+08:00');
   if (isTD(dToday) && liveOK && minsBJ < 15 * 60 + 20 && !track.days.some(x => x.d === dToday) && decide.opts[0].deadline === dToday) {
-    track.days.push({ d: dToday, at: sgeLive.hhmm, base: sgeLive.price, sell: decide.sell[1].levels.map(x => [x.p, x.prob]), buy: decide.buy[1].levels.map(x => [x.p, x.prob]), hi: null, lo: null, done: false });
+    track.days.push({ d: dToday, at: sgeLive.hhmm, base: sgeLive.price, opp: !!(opp && opp.on), sell: decide.sell[1].levels.map(x => [x.p, x.prob]), buy: decide.buy[1].levels.map(x => [x.p, x.prob]), hi: null, lo: null, done: false });
   }
   for (const r of track.days) {
     if (r.done) continue;
