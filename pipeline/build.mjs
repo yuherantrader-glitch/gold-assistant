@@ -110,6 +110,12 @@ function levelStat(M, side, base, price, sigEff1, tau) {
 const OPP_W = { c: 0.46, r: -0.18, up: 0.16, tip: 0.16, dx: -0.02, nq: 0.06, btc: 0.08, vix: 0.12, dropTail: 0.24, jumpTail: 0.27 };
 const OPP_NAME = { r: '金价前一天下跌', up: '上升趋势', tip: '实际利率下降', nq: '美股上涨', btc: '加密货币上涨', vix: '市场波动升温', dropTail: '金价急跌后易反弹', jumpTail: '金价急涨后波动放大', dx: '美元走弱' };
 function oppSeries(Y) { // Y: {gc, tip, nq, btc, vix, dx} 各为 yahoo() 结果
+  // 用"最近一个已过美东 17:00 的交易日"截断（期金 18:00 开夜盘后，当天日线会被 yahoo() 当成未收完）
+  const nyNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const lc = new Date(nyNow); if (nyNow.getHours() < 17) lc.setDate(lc.getDate() - 1); while (lc.getDay() === 0 || lc.getDay() === 6) lc.setDate(lc.getDate() - 1);
+  const lastClosed = `${lc.getFullYear()}-${String(lc.getMonth() + 1).padStart(2, '0')}-${String(lc.getDate()).padStart(2, '0')}`;
+  const cut = x => x && x.all ? { rows: x.all.filter(r => r.d <= lastClosed) } : x;
+  Y = { gc: cut(Y.gc), tip: cut(Y.tip), nq: cut(Y.nq), btc: Y.btc && Y.btc.all ? { rows: Y.btc.all.filter(r => r.d <= lastClosed) } : Y.btc, vix: cut(Y.vix), dx: cut(Y.dx) };
   if (!Y.gc || !Y.gc.rows || Y.gc.rows.length < 300) return null;
   const at = (src) => { const m = new Map(); if (src && src.rows) src.rows.forEach(x => m.set(x.d, x.c)); return m; };
   const T = at(Y.tip), N = at(Y.nq), V = at(Y.vix), X = at(Y.dx), Bs = Y.btc && Y.btc.rows ? Y.btc.rows : [];
@@ -126,7 +132,7 @@ function oppSeries(Y) { // Y: {gc, tip, nq, btc, vix, dx} 各为 yahoo() 结果
     let z = OPP_W.c; for (const k in f) z += OPP_W[k] * f[k];
     out.push({ d, z, f, i, sg });
   }
-  return out;
+  out.g = g; return out;
 }
 
 // 按期限的执行规则回测：rows = [{d,o,c,l,h}]（上金所 Au99.99 日线，按日期升序）
@@ -250,7 +256,7 @@ async function yahoo(sym, range = '3y') {
   const today = nyDate.format(new Date()); const last = rows[rows.length - 1];
   const live = { price: r.meta.regularMarketPrice, time: r.meta.regularMarketTime * 1000 };
   const done = rows.filter(x => x.d < today || (x.d === today && Date.now() / 1000 - r.meta.regularMarketTime > 3600 * 3));
-  return { rows: done, live, lastBar: last };
+  return { rows: done, all: rows, live, lastBar: last };
 }
 
 async function fetchZQ() {
@@ -422,7 +428,7 @@ async function main() {
   if (OS && OS.length > 500) {
     const zs = OS.map(x => x.z).sort((a2, b2) => a2 - b2), thr = zs[Math.floor(zs.length * 0.8)];
     // 修正量用期金自身的日线算：美盘收盘时的信号 → 之后 1、2 天期金最高 / 最低（上金所夜盘与当天美盘重叠，直接对齐会错位）
-    const gR = y10gc.rows, gS = new Array(gR.length).fill(null), gZ = new Array(gR.length).fill(null);
+    const gR = OS.g, gS = new Array(gR.length).fill(null), gZ = new Array(gR.length).fill(null);
     OS.forEach(x => { if (gR[x.i].h > 0 && gR[x.i].l > 0) { gS[x.i] = x.sg; gZ[x.i] = x.z; } });
     const okG = i => gZ[i] != null && [1, 2].every(k => gR[i + k] && gR[i + k].h > 0 && gR[i + k].l > 0);
     const A = touchModel(gR, gS, 8, okG), O = touchModel(gR, gS, 8, i => okG(i) && gZ[i] >= thr);
