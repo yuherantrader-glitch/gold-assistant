@@ -124,7 +124,7 @@ function oppSeries(Y) { // Y: {gc, tip, nq, btc, vix, dx} 各为 yahoo() 结果
     const f = { r: cl(r, 4), up: g[i].c > ma ? 1 : 0, tip: cl(rr(T) / 0.004, 4), dx: cl(rr(X) / 0.005, 4), nq: cl(N.has(d) && N.has(p) ? Math.log(N.get(d) / N.get(p)) / 0.015 : 0, 4),
       btc: cl(b0 && b1 ? Math.log(b1 / b0) / 0.05 : 0, 4), vix: cl(rr(V) / 0.1, 4), dropTail: Math.max(0, -r - 1.5), jumpTail: Math.max(0, r - 1.5) };
     let z = OPP_W.c; for (const k in f) z += OPP_W[k] * f[k];
-    out.push({ d, z, f });
+    out.push({ d, z, f, i, sg });
   }
   return out;
 }
@@ -245,7 +245,7 @@ function carryDays(dStr) {
 async function yahoo(sym, range = '3y') {
   const t = await http(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=1d`);
   const r = JSON.parse(t).chart.result[0]; const q = r.indicators.quote[0];
-  const rows = []; r.timestamp.forEach((ts, i) => { if (q.close[i] != null) rows.push({ d: nyDate.format(new Date(ts * 1000)), c: q.close[i] }); });
+  const rows = []; r.timestamp.forEach((ts, i) => { if (q.close[i] != null) rows.push({ d: nyDate.format(new Date(ts * 1000)), c: q.close[i], h: q.high ? q.high[i] : null, l: q.low ? q.low[i] : null }); });
   // 去掉当天未收盘的那根（美东日期等于"现在"的美东日期且市场仍在交易时）
   const today = nyDate.format(new Date()); const last = rows[rows.length - 1];
   const live = { price: r.meta.regularMarketPrice, time: r.meta.regularMarketTime * 1000 };
@@ -421,14 +421,16 @@ async function main() {
   const OS = oppSeries({ gc: y10gc, tip: y10tip, nq: y10nq, btc: y10btc, vix: y10vix, dx: y10dx }); let opp = null;
   if (OS && OS.length > 500) {
     const zs = OS.map(x => x.z).sort((a2, b2) => a2 - b2), thr = zs[Math.floor(zs.length * 0.8)];
-    const sigAt = []; let j = -1; for (let i = 0; i < n; i++) { while (j + 1 < OS.length && OS[j + 1].d <= sge[i].d) j++; sigAt.push(j >= 0 && (Date.parse(sge[i].d) - Date.parse(OS[j].d)) <= 4 * 864e5 ? OS[j] : null); }
-    const isOpp = i => sigAt[i] && sigAt[i].z >= thr, hasSig = i => !!sigAt[i];
-    const A = touchModel(sge, SG, 8, hasSig), O = touchModel(sge, SG, 8, isOpp);
-    const tA = touchModel(sge, SG, '2022-01-01', i => hasSig(i) && !isOpp(i)), tO = touchModel(sge, SG, '2022-01-01', isOpp); // 样本外检验（权重用 2015–2021 期金拟合）
+    // 修正量用期金自身的日线算：美盘收盘时的信号 → 之后 1、2 天期金最高 / 最低（上金所夜盘与当天美盘重叠，直接对齐会错位）
+    const gR = y10gc.rows, gS = new Array(gR.length).fill(null), gZ = new Array(gR.length).fill(null);
+    OS.forEach(x => { if (gR[x.i].h > 0 && gR[x.i].l > 0) { gS[x.i] = x.sg; gZ[x.i] = x.z; } });
+    const okG = i => gZ[i] != null && [1, 2].every(k => gR[i + k] && gR[i + k].h > 0 && gR[i + k].l > 0);
+    const A = touchModel(gR, gS, 8, okG), O = touchModel(gR, gS, 8, i => okG(i) && gZ[i] >= thr);
+    const tA = touchModel(gR, gS, '2022-01-01', i => okG(i) && gZ[i] < thr), tO = touchModel(gR, gS, '2022-01-01', i => okG(i) && gZ[i] >= thr); // 样本外（权重用 2015–2021 拟合）
     const now = OS[OS.length - 1], pct0 = zs.filter(z => z <= now.z).length / zs.length, on = now.z >= thr && pct0 >= 0.8 && (Date.now() - Date.parse(now.d + 'T21:00:00Z')) < 4 * 864e5;
     const contrib = Object.keys(now.f).map(k => [k, OPP_W[k] * now.f[k]]).filter(([k, v]) => v > 0.05 && OPP_NAME[k] && k !== 'up').sort((a2, b2) => b2[1] - a2[1]);
     const pct = Math.round(pct0 * 100);
-    const valid = tO[2].n >= 80 && tO[2].up[4] - tA[2].up[4] >= 0.03; // 上金所样本外确有优势才启用
+    const valid = tO[2].n >= 80 && tO[2].up[4] - tA[2].up[4] >= 0.03; // 期金 2022 年后样本外确有优势才启用
     opp = { on: on && valid, raw: on, valid, usDate: now.d, pct, reasons: contrib.slice(0, 3).map(([k]) => OPP_NAME[k]), n: O[1].n,
       oos: { n: tO[2].n, sellHalf: Math.round(tO[2].up[4] * 100), sellHalfBase: Math.round(tA[2].up[4] * 100), gainS: +(tO[2].gu[4] - tA[2].gu[4]).toFixed(2), buyHalf: Math.round(tO[2].dn[4] * 100), buyHalfBase: Math.round(tA[2].dn[4] * 100), gainB: +(tO[2].gd[4] - tA[2].gd[4]).toFixed(2) } };
     if (on && valid && O[1].n >= 150) { // 用"偏涨日 − 全部日子"的差修正当前趋势侧的概率表
