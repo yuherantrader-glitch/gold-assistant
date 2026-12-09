@@ -292,7 +292,7 @@ function render(v){
   $('asof').textContent=`收盘 ${v.asof.sgeDate} · 更新 ${v.asof.generatedBJ}`;
   const E=v.price.est,closeT=Date.parse(v.asof.sgeDate+'T07:30:00Z'),fresh=E&&E.time>closeT,c=$('chg'),hm=t=>new Date(t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'});
   if(fresh){const d=E.price-v.price.sge;$('px').textContent=f1(E.price);$('pxu').textContent=E.src==='sge'?`元/克 · 上金所 Au99.99 ${E.hhmm||hm(E.time)}`:`元/克 · 估算 ${hm(E.time)}`;c.textContent=`${d>=0?'+':''}${f1(d)} 元`;c.className='chg '+(d>=0?'up':'dn');
-    $('est').textContent=`上金所 ${v.asof.sgeDate.slice(5)} 收盘 ${f1(v.price.sge)}`+(E.src==='sge'?'':' · 估算=国际金价×汇率+升贴水');}
+    $('est').textContent=`上金所 ${v.asof.sgeDate.slice(5)} 收盘 ${f1(v.price.sge)}`+(E.src==='sge'?'':` · 估算=国际金价×汇率+升贴水${E.premium!=null?` ${E.premium>=0?'+':''}${f1(E.premium)}`:''}${E.premSrc?`（按${esc(E.premSrc)}对齐）`:''}`);}
   else{$('px').textContent=f1(v.price.sge);$('pxu').textContent='元/克 · 上金所 Au99.99 收盘';c.textContent=pct(v.price.chgPct);c.className='chg '+(v.price.chgPct>=0?'up':'dn');$('est').textContent='';}
   Decide.init(v);renderExtra(v);
   if(v.asof.errors&&v.asof.errors.length){const e=$('err');e.style.display='block';e.textContent='部分数据未更新：'+v.asof.errors.slice(0,3).join('；')}
