@@ -352,7 +352,16 @@ async function main() {
   const stW = G.steps(wk.map(x => x.c)); const stepW = stW.length > 1 ? stW[stW.length - 2] : 0;
 
   const senti = G.sentiment(sentiList);
-  const inv = G.inventory(entry, senti);
+  // 库存方向（v1.9）：150 日线定方向，50 日线看是否回调中；利率周期只作背景，不参与判断
+  // 回测（项目文档《库存方向准确率回测》）：上金所 2017–2026 两线之上 60 天上涨 77%、均 +5.1%；150 日线下 55%、+0.6%；期金 2006–16、2017–26 两段方向一致
+  const ma150 = G.sma(closes, 150);
+  const rateCycle = (() => { const r = tNom.filter(x => Number.isFinite(x.m3) && x.m3 > 0); if (r.length < 160) return null; const med = a => { const q = [...a].sort((x, y) => x - y); return q[q.length >> 1]; }; const pAt = i => med(r.slice(i - 19, i + 1).map(x => x.m3)); const i = r.length - 1, d = pAt(i) - pAt(i - 126); return { phase: d >= 0.2 ? '加息周期' : d <= -0.2 ? '降息周期' : '暂停', chg: +d.toFixed(2) }; })();
+  const inv = (() => {
+    const c0 = closes[n - 1], m150 = ma150[n - 1], m50v = ma50[n - 1], above150 = c0 > m150, above50 = c0 > m50v;
+    const level = !above150 ? '低库存' : above50 ? '高库存' : '正常库存';
+    const why = !above150 ? '金价在 150 日线下方' : above50 ? '金价在 150 日线和 50 日线上方' : '金价在 150 日线上方，但跌破 50 日线（回调中）';
+    return { level, why, ma150: m150, ma50: m50v, above150, above50, rateCycle, stats: { H: [77, 5.1], N: [59, 2.9], L: [55, 0.6], src: '上金所 2017–2026 年，之后 60 天' } };
+  })();
   const action = G.execution(last.c, sig5, trendUp);
 
   // FedWatch
@@ -558,7 +567,7 @@ async function main() {
   ].join('\n\n');
   const y2txt = () => `2 年期美债 ${nomLast ? nomLast.y2.toFixed(2) + '%' : '—'}（${view.fed.y2chgBp == null ? '—' : (view.fed.y2chgBp > 0 ? '+' : '') + view.fed.y2chgBp.toFixed(0) + 'bp'}，${view.fed.y2chgBp > 0 ? '偏鹰' : '偏鸽'}）`;
   if (newDay && st.trendUp != null && st.trendUp !== trendUp) msgs.push(['买卖做法切换', `金价${trendUp ? '上穿' : '跌破'} 50 日线（${f1(ma50[n - 1])} 元），买卖做法随之切换。`]);
-  if (st.entryState && st.entryState !== entry.state) msgs.push([`库存：${st.entryState} → ${entry.state}`, `库存阶段从"${st.entryState}"变为"${entry.state}"。${entry.need.map(x => (x.ok ? '✓ ' : '✗ ') + x.text).join('；')}`]);
+  if (st.invLevel && st.invLevel !== inv.level) msgs.push([`库存：${st.invLevel} → ${inv.level}`, `库存方向从"${st.invLevel}"变为"${inv.level}"：${inv.why}（150 日线 ${f1(inv.ma150)}，50 日线 ${f1(inv.ma50)}）。`]);
   st.reminded = st.reminded || {}; st.done = st.done || {};
   for (const e of evAll) {
     const key = e.type + e.usDate; const idx = fut.indexOf(e.reactDay);
@@ -577,7 +586,7 @@ async function main() {
   else if (MODE === 'brief') await push(`金价执行助手 · ${cc.head.split('：')[0]}`, card('每日例行更新。'));
 
   if (MODE !== 'test') {
-    Object.assign(st, { sgeDate: last.d, trendUp, entryState: entry.state, rateBase: ra.newBase, limits: (newDay || gap) ? { buy: act.buy.price, sell: act.sell.price, from: last.d } : st.limits });
+    Object.assign(st, { sgeDate: last.d, trendUp, entryState: entry.state, invLevel: inv.level, rateBase: ra.newBase, limits: (newDay || gap) ? { buy: act.buy.price, sell: act.sell.price, from: last.d } : st.limits });
     writeJ(STATE_PATH, st);
   }
   view.pushes = msgs.map(([t]) => t);
