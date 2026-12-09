@@ -464,6 +464,21 @@ async function main() {
   const sig1 = SG[n - 1] || sigD; // 一天波动（比例）
   // 偏涨日：上金所第 i 天收盘后、下一交易日开盘前的美盘信号（美东日期 ≤ 当天的最后一个）
   const OS = oppSeries({ gc: y10gc, tip: y10tip, nq: y10nq, btc: y10btc, vix: y10vix, dx: y10dx }); let opp = null;
+  // 流动性与突发：用已抓取的市场数据自动识别最近两个美国交易日（阈值与说明来自《短期因子检验》）
+  const autoShocks = [];
+  if (OS && OS.length > 2) {
+    const ret = (src, d) => { const R = src && (src.all || src.rows); if (!R) return null; const i = R.findIndex(x => x.d === d); return i > 0 ? (R[i].c / R[i - 1].c - 1) * 100 : null; };
+    for (const o of OS.slice(-2)) {
+      const g = OS.g, pc = (g[o.i].c / g[o.i - 1].c - 1) * 100, rS = Math.log(g[o.i].c / g[o.i - 1].c) / o.sg;
+      const nq = ret(y10nq, o.d), vix = ret(y10vix, o.d), btc = o.f.btc * 5, add = (key, title, tip, note) => autoShocks.push({ d: o.d, key, title, tip, note });
+      if (nq != null && nq <= -2.5 && vix != null && vix >= 20) add('nqvix', `美股大跌 ${nq.toFixed(1)}%、恐慌指数 +${vix.toFixed(0)}%`, '流动性紧张，波动放大', '金价常被同步抛售换现金，之后两天上下各约一半机会走出 1 个日波动（平时约四成）：挂单别挂太远，大单拆开');
+      else if (nq != null && nq <= -2.5) add('nq', `美股大跌 ${nq.toFixed(1)}%`, '金价可能被兑现', '金价可能被兑现补保证金，之后两天波动放大、方向不稳定');
+      else if (vix != null && vix >= 20) add('vix', `恐慌指数 +${vix.toFixed(0)}%`, '避险升温', '避险情绪升温，两天内金价更容易冲高');
+      if (btc <= -8) add('btc', `比特币 ${btc.toFixed(1)}%`, '影响小', '加密市场去杠杆，对金价影响小（之后两天收涨约 6 成，平时约 5 成半）');
+      if (rS <= -1.5) add('gdrop', `国际金价急跌 ${pc.toFixed(1)}%`, '易反弹，别急着低价卖', '超跌后两天内涨过半个日波动的机会约 8 成（平时约 7 成）：要卖的单别急着低价出');
+      else if (rS >= 1.5) add('gjump', `国际金价急涨 +${pc.toFixed(1)}%`, '冲劲常延续', '冲劲常延续：要卖可挂高，要买别等回落');
+    }
+  }
   if (OS && OS.length > 500) {
     const zs = OS.map(x => x.z).sort((a2, b2) => a2 - b2), thr = zs[Math.floor(zs.length * 0.8)];
     // 修正量用期金自身的日线算：美盘收盘时的信号 → 之后 1、2 天期金最高 / 最低（上金所夜盘与当天美盘重叠，直接对齐会错位）
@@ -544,7 +559,7 @@ async function main() {
     price: { sge: last.c, prev: prev.c, chgPct: (last.c / prev.c - 1) * 100, high: last.h, low: last.l, ma50: ma50[n - 1], gapPct: (last.c / ma50[n - 1] - 1) * 100, sigma: sig, est },
     action: act, actionClose: gap ? action : null, gap,
     band: { d5: bd5, d20: bd20, cover: G.STATS.bandCover, center: gap ? 'est' : 'close' },
-    shocks, cb: CFG.cb || null, decide,
+    shocks, autoShocks, cb: CFG.cb || null, decide,
     events: evAll.filter(e => (e.reactDay || e.usDate) <= fut[9]).map(e => ({ ...e, inWindow5: fut.slice(0, 5).includes(e.reactDay) })),
     fed: { target: CFG.fed.target, effr, y2: nomLast?.y2, y2chgBp: nomLast && nomPrev ? (nomLast.y2 - nomPrev.y2) * 100 : null, m3: nomLast?.m3, meetings: fw.slice(0, 6) },
     entry, steps: { d: stD[n - 1], w: stepW, names: G.STEP_NAMES },
@@ -578,7 +593,9 @@ async function main() {
     if (!st.done[key] && e.reactDay === last.d) { st.done[key] = 1; msgs.push([`事件结果：${e.name}`, `${e.name}已公布，${y2txt()}。事件后方向历史上无稳定延续，按上面的做法操作。`]); }
   }
   st.shockSeen = st.shockSeen || {};
-  for (const x of shocks) { const k = x.date + x.title; if (!st.shockSeen[k]) { st.shockSeen[k] = 1; msgs.push([`突发：${x.title}`, `${x.note || ''}${x.note ? '。' : ''}${x.until} 前价格区间按 ${x.mult} 倍波动放宽；库存结论仍按趋势和利率预期判断，不因单条消息改变。`]); } }
+  st.autoSeen = st.autoSeen || {}; const lastAuto = autoShocks.length ? autoShocks[autoShocks.length - 1].d : null;
+  for (const x of autoShocks.filter(x => x.d === lastAuto)) { const k = x.d + x.key; if (!st.autoSeen[k]) { st.autoSeen[k] = 1; msgs.push([`流动性/突发：${x.title}`, `${x.d}（美东）${x.title}。${x.note}。`]); } }
+  for (const x of shocks) { const k = x.date + x.title; if (!st.shockSeen[k]) { st.shockSeen[k] = 1; msgs.push([`突发：${x.title}`, `${x.note || ''}${x.note ? '。' : ''}${x.until} 前价格区间按 ${x.mult} 倍波动放宽；库存结论仍按 150 日线和 50 日线判断，不因单条消息改变。`]); } }
   if (gap) { const k = gap.baseDate + (gap.pct > 0 ? '+' : '-'); if (st.gapSeen !== k) { st.gapSeen = k; msgs.push([`异动：预计${gap.pct > 0 ? '高' : '低'}开${gY}`, `上金所 ${gap.baseDate} 收盘 ${f1(gap.base)} 元后，国际金价与汇率变动，估算现价比收盘${gap.pct > 0 ? '高' : '低'}${gY}（波动明显大于平时）。挂单价已按估算价重算；${gap.toMa50Pct < 0 ? `离 50 日线（约 ${ma50[n - 1].toFixed(0)}）还差约 ${Math.max(5, Math.round((ma50[n - 1] - gap.est) / 5) * 5)} 元` : `已在 50 日线（约 ${ma50[n - 1].toFixed(0)}）上方`}${(gap.toMa50Pct > 0) !== trendUp ? '，若收盘守住，买卖做法将切换' : '，库存结论不变'}。`]); } }
   if (st.limits && newDay) { const L = st.limits; if (L.buy && last.l <= L.buy) msgs.push(['买入挂单价已到', `${last.d} 最低 ${f1(last.l)} 元，已触及买入挂单价 ${f1(L.buy)} 元。`]); if (L.sell && last.h >= L.sell) msgs.push(['卖出挂单价已到', `${last.d} 最高 ${f1(last.h)} 元，已触及卖出挂单价 ${f1(L.sell)} 元。`]); }
   const ra = G.rateAlerts(fw, nomLast?.y2, st.rateBase); if (ra.alerts.length) msgs.push([`利率预期${ra.alerts[0].type}`, `${ra.alerts.map(a => a.text).join('；')}。${ra.alerts[0].type === '偏鸽' ? '偏鸽是加库存的条件之一，还需金价站上 50 日线，以收盘后数据为准。' : '偏鹰冲击当天金价常反向、波动放大，但历史上没有 5–20 日的延续，不追空。'}下次议息：${fw[0] ? fw[0].date + '，累计定价 ' + (fw[0].cumBp > 0 ? '+' : '') + fw[0].cumBp.toFixed(0) + 'bp' : '—'}。`]);
