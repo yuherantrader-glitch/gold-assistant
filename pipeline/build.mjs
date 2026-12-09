@@ -360,7 +360,10 @@ async function main() {
     const c0 = closes[n - 1], m150 = ma150[n - 1], m50v = ma50[n - 1], above150 = c0 > m150, above50 = c0 > m50v;
     const level = !above150 ? '低库存' : above50 ? '高库存' : '正常库存';
     const why = !above150 ? '金价在 150 日线下方' : above50 ? '金价在 150 日线和 50 日线上方' : '金价在 150 日线上方，但跌破 50 日线（回调中）';
-    return { level, why, ma150: m150, ma50: m50v, above150, above50, rateCycle, stats: { H: [77, 5.1], N: [59, 2.9], L: [55, 0.6], src: '上金所 2017–2026 年，之后 60 天' } };
+    // 宏观背景（不参与判断）：实际利率、美元近一月变化
+    const rv = tReal.filter(r => Number.isFinite(r.y10)), dr = dxy && dxy.rows ? dxy.rows : [];
+    const macro = { real20bp: rv.length > 21 ? Math.round((rv[rv.length - 1].y10 - rv[rv.length - 21].y10) * 100) : null, dxy20pct: dr.length > 21 ? +((dr[dr.length - 1].c / dr[dr.length - 21].c - 1) * 100).toFixed(1) : null };
+    return { level, why, ma150: m150, ma50: m50v, above150, above50, rateCycle, macro, stats: { H: [77, 5.1], N: [59, 2.9], L: [55, 0.6], src: '上金所 2017–2026 年，之后 60 天' } };
   })();
   const action = G.execution(last.c, sig5, trendUp);
 
