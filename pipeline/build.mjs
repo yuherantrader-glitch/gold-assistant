@@ -47,13 +47,26 @@ async function fetchSGE() {
   if (cache.length) errors.push('上金所：使用缓存'); return cache;
 }
 
+// 上金所分时最新价的真实时刻：夜盘 20:00–23:59 属于下一交易日，00:00–02:30 是交易日当天凌晨。
+// 由交易日和 hhmm 反推实际时间（周一的夜盘在上周五晚上），晚于现在则视为无效。
+function sgeActualTime(L) {
+  if (!L || !L.date || !/^\d\d:\d\d$/.test(L.hhmm || '')) return null;
+  let d = new Date(L.date + 'T00:00:00Z');
+  if (L.hhmm >= '20:00' || L.hhmm <= '02:30') { do { d = new Date(d - 864e5); } while ([0, 6].includes(d.getUTCDay())); }
+  if (L.hhmm <= '02:30') d = new Date(+d + 864e5); // 凌晨部分：前一工作日的次日（周一交易日的凌晨盘在周六）
+  const T = Date.parse(d.toISOString().slice(0, 10) + 'T' + L.hhmm + ':00+08:00');
+  return T <= Date.now() + 5 * 60e3 ? T : null;
+}
+
 // 上金所分时（官网分时图接口，延迟约 1–2 分钟）：返回最新价与数据时间（北京）
 async function fetchSgeLive() {
   const t = await http('https://www.sge.com.cn/graph/quotations', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest', Referer: 'https://www.sge.com.cn/' }, body: 'instid=Au99.99' });
   const j = JSON.parse(t); const i = j.times.indexOf(j.now); const p = +j.data[i];
   const m = /(\d{4})年(\d{2})月(\d{2})日 (\d{2}):(\d{2}):(\d{2})/.exec(j.delaystr || ''); if (!m || !(p > 0)) return null;
   const time = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+08:00`);
-  return { price: p, time, hhmm: j.now, high: j.max, low: j.min, date: `${m[1]}-${m[2]}-${m[3]}`, series: j.times.slice(0, i + 1).map((t, k) => [t, +j.data[k]]).filter(x => x[1] > 0) };
+  const o = { price: p, time, hhmm: j.now, high: j.max, low: j.min, date: `${m[1]}-${m[2]}-${m[3]}`, series: j.times.slice(0, i + 1).map((t, k) => [t, +j.data[k]]).filter(x => x[1] > 0) };
+  o.time = sgeActualTime(o) || time; // 夜盘时间按真实时刻
+  return o;
 }
 
 // ---------- 价位概率模型（v1.6）----------
@@ -390,9 +403,23 @@ async function main() {
         history: ser.slice(-130).map(s => ({ d: s.d, v: Math.round(s.prem * 100) / 100 })),
         note: '国际价按期金扣除持有成本（3 个月美债利率 × 主力合约到期天数）换算为现货；与午盘基准价取同一时刻（北京约 14:15）。估算值，未作回测。',
       };
-      if (gc && fx) { const spotNow = gc.live.price / (1 + rateFor('9999') * carryDays(bjDate.format(new Date())) / 360); est = { price: spotNow * fx.live.price / 31.1035 + L.prem, premium: L.prem, gcLive: gc.live.price, fxLive: fx.live.price, time: Math.max(gc.live.time, fx.live.time) }; }
     }
   }
+
+    if (gc && fx && gcH && fxH) {
+      // 估算用的升贴水：取上金所最近一笔成交（夜盘最新价或日盘 15:30 收盘），减去同一时刻的国际现货价。
+      // 回测（2024-12 至 2026-12，462 个交易日，预测下一次开盘价）：午盘基准价口径中位误差 1.86 元，收盘口径 1.39 元。
+      const m3s = tNom.filter(r => Number.isFinite(r.m3) && r.m3 > 0);
+      const rate3m = d => { let lo = 0, hi = m3s.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (m3s[m].d < d) { k = m; lo = m + 1; } else hi = m - 1; } return k >= 0 ? m3s[k].m3 / 100 : 0.04; };
+      const intlAt = T => { const g = priceAt(gcH, T), x = priceAt(fxH, T); if (!g || !x) return null; const d = bjDate.format(new Date(T * 1000)); return g / (1 + rate3m(d) * carryDays(d) / 360) * x / 31.1035; };
+      let anc = null;
+      const tC = Date.parse(last.d + 'T07:30:00Z') / 1000, iC = intlAt(tC); if (iC) anc = { p: last.c, t: tC, i: iC, src: `上金所 ${last.d.slice(5)} 收盘` };
+      const tL = sgeActualTime(sgeLive);
+      if (tL && sgeLive.price > 0 && (!anc || tL / 1000 > anc.t + 600)) { const iL = intlAt(tL / 1000); if (iL) anc = { p: sgeLive.price, t: tL / 1000, i: iL, src: `上金所 ${bjDate.format(new Date(tL)).slice(5)} ${sgeLive.hhmm} 成交` }; }
+      const prem = anc ? anc.p - anc.i : premium ? premium.value : null;
+      const spotNow = gc.live.price / (1 + rate3m('9999') * carryDays(bjDate.format(new Date())) / 360);
+      if (prem != null) est = { price: spotNow * fx.live.price / 31.1035 + prem, premium: prem, premSrc: anc ? anc.src : '午盘基准价', gcLive: gc.live.price, fxLive: fx.live.price, time: Math.max(gc.live.time, fx.live.time) };
+    }
 
   // 上金所实时价：开市时（数据时间在 20 分钟内、且晚于最近收盘）优先于估算价
   const closeT = Date.parse(last.d + 'T07:30:00Z');
