@@ -235,10 +235,16 @@
     const lines = [];
     const ev = (evs || []).find(e => e.inWindow5 && e.mult > 1);
     if (ev) lines.push(`${ev.usDate.slice(5)} ${ev.type === 'NFP' ? '非农' : ev.type === 'FOMC' ? '美联储议息' : ev.name}，上金所反应看 ${String(ev.reactDay).slice(5)}：大额买卖拆两半`);
+    if (inv.ma150 != null) {
+      if (lv === '低库存') lines.push(`加库存还差：金价站上 150 日线（约 ${f0(inv.ma150)} 元）`);
+      else if (!hi) lines.push(`回调中：重新站上 50 日线（约 ${f0(inv.ma50)} 元）再补库`);
+      else lines.push(`可以补库：跌破 50 日线（约 ${f0(inv.ma50)} 元）时降回正常库存`);
+    } else {
     const miss = []; if (!entry.trendUp) miss.push(`金价站上 50 日线（约 ${f0(entry.ma50)} 元）`); if (!entry.rateOK) miss.push('2 年期美债回落、加息预期降温');
     if (entry.state === '按单采购' || entry.state === '准备补库') lines.push(`加库存还差：${miss.join('、')}`);
     else if (entry.state === '补库') lines.push('补库信号刚出现：可以把库存往上加');
     else lines.push(`持库中：跌破 50 日线（约 ${f0(entry.ma50)} 元）时降回正常库存`);
+    }
     return { head, buy, sell, lines };
   }
 
