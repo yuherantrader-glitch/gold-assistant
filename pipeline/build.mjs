@@ -471,7 +471,10 @@ async function main() {
 
   // 每日对账：每个交易日第一次在日盘开盘后运行时，记下"今天收盘前"的卖 / 买价位；之后用上金所分时最高 / 最低价核对
   const TRACK_PATH = path.join(ROOT, 'data/track.json'); const track = readJ(TRACK_PATH, { days: [] });
-  const liveOK = sgeLive && sgeLive.date === dToday && sgeLive.time >= Date.parse(dToday + 'T09:01:00+08:00');
+  // 只在北京时间日盘（09:01–15:20）记录；夜盘的分时时间（如 23:58）会被算到下一交易日，不能当作"开盘后"
+  const inDay = t => t >= '09:00' && t <= '15:30';
+  const liveOK = sgeLive && sgeLive.date === dToday && minsBJ >= 9 * 60 + 1 && inDay(sgeLive.hhmm || '');
+  track.days = track.days.filter(x => x.done || inDay(x.at || '')); // 清掉夜盘误记的条目，让当天日盘重新记录
   if (isTD(dToday) && liveOK && minsBJ < 15 * 60 + 20 && !track.days.some(x => x.d === dToday) && decide.opts[0].deadline === dToday) {
     track.days.push({ d: dToday, at: sgeLive.hhmm, base: sgeLive.price, opp: !!(opp && opp.on), sell: decide.sell[1].levels.map(x => [x.p, x.prob]), buy: decide.buy[1].levels.map(x => [x.p, x.prob]), hi: null, lo: null, done: false });
   }
