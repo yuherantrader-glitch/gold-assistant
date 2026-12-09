@@ -256,11 +256,17 @@ const Decide={v:null,side:null,h:null,
       +(L.length?`<div class="muted" style="font-size:12px;margin-bottom:4px">到${dl}能${buy?'跌到':'涨到'}这个价的概率</div>${rows}`:'<div class="muted">离收盘太近，挂单基本没有成交机会</div>')
       +`<div class="muted" style="font-size:11px;margin-top:8px">${O&&!O.on?`今日信号：普通（偏涨评分 ${O.pct} 分位）· `:''}现价 ${f1(base)}${src}${o.mult>1.05?` · 含议息波动×${o.mult.toFixed(1)}`:''} · 没成交到期按市价 · 不含点差手续费</div>`;},
   track(){const T=this.v.decide.track,el=$('trk');if(!T){el.style.display='none';return}
-    const row=(r,live)=>{const s=r.sell.map(([p,q])=>`<span class="${r.hi!=null&&r.hi>=p?'ok':'no'}">卖 ${p}（${q}%）${r.hi!=null&&r.hi>=p?'✓':live?'…':'✗'}</span>`),bb=r.buy.map(([p,q])=>`<span class="${r.lo!=null&&r.lo<=p?'ok':'no'}">买 ${p}（${q}%）${r.lo!=null&&r.lo<=p?'✓':live?'…':'✗'}</span>`);
-      return `<div class="trow">${s.concat(bb).join('')}</div><div class="muted" style="font-size:12px">${live?'目前':'实际'}最高 ${r.hi!=null?f1(r.hi):'—'} · 最低 ${r.lo!=null?f1(r.lo):'—'}</div>`};
-    let h='<div style="display:flex;align-items:baseline"><b>价位对账</b>'+(T.levels?`<span class="muted" style="margin-left:auto;font-size:13px">近 ${T.days} 天 ${T.levels} 个价位：预计 ${T.expect}% · 实际 <b style="color:var(--ink)">${T.actual}%</b></span>`:'')+'</div>';
-    if(T.today)h+=`<div class="muted" style="font-size:12px;margin-top:8px">今天 ${T.today.at} 记下的价位（到收盘）</div>`+row(T.today,true);
-    if(T.last)h+=`<div class="muted" style="font-size:12px;margin-top:8px">${T.last.d.slice(5)} 提示的价位</div>`+row(T.last,false);
+    const chips=(r,live)=>{const s=r.sell.map(([p,q])=>{const ok=r.hi!=null&&r.hi>=p;return `<span class="${ok?'ok':'no'}">卖 ${p}（${q}%）${ok?'✓':live?'…':'✗'}</span>`}),bb=r.buy.map(([p,q])=>{const ok=r.lo!=null&&r.lo<=p;return `<span class="${ok?'ok':'no'}">买 ${p}（${q}%）${ok?'✓':live?'…':'✗'}</span>`});return `<div class="trow">${s.concat(bb).join('')}</div>`};
+    const hitN=r=>r.sell.filter(([p])=>r.hi!=null&&r.hi>=p).length+r.buy.filter(([p])=>r.lo!=null&&r.lo<=p).length;
+    let h='<div style="display:flex;align-items:baseline"><b>价位对账</b><span class="muted" style="margin-left:auto;font-size:12px">检验上面的概率准不准</span></div>';
+    if(T.last){const L=T.last,n=L.sell.length+L.buy.length;
+      h+=`<div style="font-size:14px;margin-top:10px">${L.d.slice(5)} 提示的 ${n} 个价位，摸到 <b>${hitN(L)}</b> 个</div><div class="muted" style="font-size:12px;margin:2px 0 4px">记录后（${esc(L.at)}）到收盘：最高 ${f1(L.hi)} · 最低 ${f1(L.lo)}，走了 ${f1(L.hi-L.lo)} 元</div>`+chips(L,false);}
+    const D=T.days||0;
+    if(D>=10&&T.tiers&&T.tiers.length){h+=`<div style="font-size:13px;margin-top:12px">近 ${D} 个交易日，标的概率准不准：</div>`;
+      h+=T.tiers.map(t=>{const a=Math.round(t.hit/t.n*100),d=a-t.exp,tag=Math.abs(d)<=10?['准','ok']:d<0?['偏乐观','no']:['偏保守','ok'];
+        return `<div style="display:flex;font-size:13px;margin-top:4px"><span>标${t.k}的价位</span><span class="muted" style="margin-left:auto">${t.n} 个里摸到 ${t.hit} 个（${Math.round(a/10)} 成）</span><span class="trow" style="margin:0 0 0 8px"><span class="${tag[1]}">${tag[0]}</span></span></div>`}).join('');
+    }else if(T.last||T.today)h+=`<div class="muted" style="font-size:12px;margin-top:10px">单独一天受当天波动大小影响很大，不能说明准不准。满 10 个交易日后，这里按"标 7 成 / 5 成 / 3 成的价位实际摸到几成"给出结论（目前 ${D} 天）。</div>`;
+    if(T.today)h+=`<div class="muted" style="font-size:12px;margin-top:12px">今天 ${esc(T.today.at)} 记下的价位（到收盘）· 目前最高 ${T.today.hi!=null?f1(T.today.hi):'—'} · 最低 ${T.today.lo!=null?f1(T.today.lo):'—'}</div>`+chips(T.today,true);
     if(!T.today&&!T.last)h+='<div class="muted" style="font-size:13px;margin-top:6px">每个交易日开盘后记下当天价位，收盘后自动核对，结果在这里公开。</div>';
     el.innerHTML=h;}
 };
