@@ -379,7 +379,7 @@ function render(v){
   // ---------- 各项依据的一行摘要 ----------
   $('sum-action').textContent=`买 ${a.buy.price?'挂 '+f1(a.buy.price):buyLbl} · 卖 ${a.sell.price?'挂 '+f1(a.sell.price):sellLbl}`;
   $('sum-band').textContent=`5 日约 68%：${f1(v.band.d5.lo68)}–${f1(v.band.d5.hi68)}`;
-  $('sum-events').textContent=(sh.length?'突发 '+sh[0].title.slice(0,8)+' · ':'')+(v.events.length?v.events.slice(0,2).map(e=>`${e.usDate.slice(5)} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':e.name.slice(0,6)}`).join(' · '):'无重大事件');
+  $('sum-events').textContent=(sh.length?'突发 '+sh[0].title.split('、')[0]+' · ':'')+(v.events.length?v.events.slice(0,2).map(e=>`${String(e.reactDay||e.usDate).slice(5)} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':e.name.slice(0,6)}`).join(' · '):'无重大事件');
   $('sum-inventory').textContent=`${lv} · ${en.state}（条件 ${en.need.filter(x=>x.ok).length}/2）`;
   $('sum-views').textContent=s?`期货公司 多${s.bull} 震${s.side} 空${s.bear}`:'—';
   $('sum-premium').textContent=pm?`${sg(pm.value)} 元/克 · 近一年 ${(pm.rank*100).toFixed(0)}% 分位`:'—';
