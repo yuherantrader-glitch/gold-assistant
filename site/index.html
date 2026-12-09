@@ -280,11 +280,12 @@ function macroTxt(rc,M){const p=[];if(rc)p.push(`美联储${rc.phase}${rc.phase=
 function whyTxt(v){const A=v.attribution&&v.attribution.usd;if(!A||!A.today)return '';const t=A.today,base=(v.decide&&v.decide.base.price)||v.price.sge,y=x=>`${x>=0?'+':''}${f1(x/100*base)} 元`;
   return `国际金价 ${A.date?esc(A.date.slice(5))+' ':''}${t.total>=0?'涨':'跌'} ${Math.abs(t.total).toFixed(1)}%，折合约 ${y(t.total)}/克：美元${t.dDxy>=0?'走强':'走弱'}贡献 ${y(t.dxy)}，实际利率${t.dReal>=0?'上升':'下降'}贡献 ${y(t.real)}，其他（央行购金、避险等）${y(t.other)}`}
 function renderExtra(v){
-  {const w=whyTxt(v),el=$('why');el.innerHTML=w;el.style.display=w?'':'none';}
+  {const A=(v.autoShocks||[]).map(x=>`${esc(x.d.slice(5))} ${esc(x.title)}：${esc(x.note)}。`),w=[whyTxt(v),...A].filter(Boolean).join('<br>'),el=$('why');el.innerHTML=w;el.style.display=w?'':'none';}
   const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),cut=new Date(Date.parse(bjT+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);
   const ch=[];(v.events||[]).filter(e=>e.reactDay&&(e.usDate||e.reactDay)>=bjT&&e.reactDay<=cut).forEach(e=>ch.push(`<span class="ev">${esc(e.reactDay.slice(5))} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':esc(e.name)} · 波动×${e.mult} · 大单拆两半</span>`));
   if(v.decide&&v.decide.opp&&v.decide.opp.on)ch.unshift(`<span class="ev">今天易冲高 · 卖单可挂高几元，买单别压价</span>`);
   (v.shocks||[]).filter(x=>x.until>=bjT).forEach(x=>ch.push(`<span>突发：${esc(x.title.split('、')[0])} · 到 ${esc(x.until.slice(5))}</span>`));
+  (v.autoShocks||[]).forEach(x=>ch.push(`<span class="ev">${esc(x.title)} · ${esc(x.tip)}</span>`));
   $('chips').innerHTML=ch.join('');
   const inv=v.inventory,lv=inv.level,base=(v.decide&&v.decide.base.price)||v.price.sge,m150=inv.ma150||v.price.ma50,m50=inv.ma50||v.price.ma50;
   const head=lv==='低库存'?'按单采购，不囤货':lv==='正常库存'?'正常备货，回调中先不加仓':'可以补库，提高库存';
