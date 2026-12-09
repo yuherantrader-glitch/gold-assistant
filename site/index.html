@@ -251,10 +251,10 @@ const Decide={v:null,side:null,h:null,
     const rows=L.map(x=>`<div class="lvr${x.p===r.best?' best':''}"><span class="lp">${x.p}</span><span class="lb"><i style="width:${x.prob}%"></i></span><span class="lq">${x.prob}%</span></div>`).join('');
     const src=D.base.src==='est'?'（估算）':D.base.src==='close'?'（收盘价）':'';
     const O=D.opp,oo=O&&O.oos;let ban='';
-    if(O&&O.on)ban=`<div class="oppb"><b>今天偏涨</b>${O.reasons.length?' · '+O.reasons.join('、'):''}<div>${buy?`这类日子压价等回落更难成交（2022 年以来国际金价同类日子 ${oo.buyHalf}% 能跌到，平时 ${oo.buyHalfBase}%），能现价补就现价补`:`这类日子更容易卖到高价（2022 年以来国际金价同类日子 ${oo.sellHalf}% 能涨过半个波动，平时 ${oo.sellHalfBase}%），可以挂高一点`}</div></div>`;
+    if(O&&O.on)ban=`<div class="oppb"><b>今天易冲高</b>${O.reasons.length?' · '+O.reasons.join('、'):''}<div>${buy?`这类日子压价等回落更难成交（2022 年以来国际金价同类日子 ${oo.buyHalf}% 能跌到，平时 ${oo.buyHalfBase}%），能现价补就现价补`:`两天内盘中容易冲高（2022 年以来国际金价同类日子 ${oo.sellHalf}% 能涨过半个波动，平时 ${oo.sellHalfBase}%），要卖的单可以挂高几元；不代表会持续上涨`}</div></div>`;
     $('dOut').innerHTML=ban+`<div class="dbig">${big}</div><div class="muted" style="font-size:13px;margin:2px 0 10px">${sub}</div>`
       +(L.length?`<div class="muted" style="font-size:12px;margin-bottom:4px">到${dl}能${buy?'跌到':'涨到'}这个价的概率</div>${rows}`:'<div class="muted">离收盘太近，挂单基本没有成交机会</div>')
-      +`<div class="muted" style="font-size:11px;margin-top:8px">${O&&!O.on?`今日信号：普通（偏涨评分 ${O.pct} 分位）· `:''}现价 ${f1(base)}${src}${o.mult>1.05?` · 含议息波动×${o.mult.toFixed(1)}`:''} · 没成交到期按市价 · 不含点差手续费</div>`;},
+      +`<div class="muted" style="font-size:11px;margin-top:8px">${O&&!O.on?`今日信号：普通（冲高评分 ${O.pct} 分位）· `:''}现价 ${f1(base)}${src}${o.mult>1.05?` · 含议息波动×${o.mult.toFixed(1)}`:''} · 没成交到期按市价 · 不含点差手续费</div>`;},
   track(){const T=this.v.decide.track,el=$('trk');if(!T){el.style.display='none';return}
     const chips=(r,live)=>{const s=r.sell.map(([p,q])=>{const ok=r.hi!=null&&r.hi>=p;return `<span class="${ok?'ok':'no'}">卖 ${p}（${q}%）${ok?'✓':live?'…':'✗'}</span>`}),bb=r.buy.map(([p,q])=>{const ok=r.lo!=null&&r.lo<=p;return `<span class="${ok?'ok':'no'}">买 ${p}（${q}%）${ok?'✓':live?'…':'✗'}</span>`});return `<div class="trow">${s.concat(bb).join('')}</div>`};
     const hitN=r=>r.sell.filter(([p])=>r.hi!=null&&r.hi>=p).length+r.buy.filter(([p])=>r.lo!=null&&r.lo<=p).length;
@@ -273,7 +273,7 @@ const Decide={v:null,side:null,h:null,
 function renderExtra(v){
   const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),cut=new Date(Date.parse(bjT+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);
   const ch=[];(v.events||[]).filter(e=>e.reactDay&&(e.usDate||e.reactDay)>=bjT&&e.reactDay<=cut).forEach(e=>ch.push(`<span class="ev">${esc(e.reactDay.slice(5))} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':esc(e.name)} · 波动×${e.mult} · 大单拆两半</span>`));
-  if(v.decide&&v.decide.opp&&v.decide.opp.on)ch.unshift(`<span class="ev">今天偏涨 · 卖可挂高、买别压价</span>`);
+  if(v.decide&&v.decide.opp&&v.decide.opp.on)ch.unshift(`<span class="ev">今天易冲高 · 卖单可挂高几元，买单别压价</span>`);
   (v.shocks||[]).filter(x=>x.until>=bjT).forEach(x=>ch.push(`<span>突发：${esc(x.title.split('、')[0])} · 到 ${esc(x.until.slice(5))}</span>`));
   $('chips').innerHTML=ch.join('');
   const inv=v.inventory,en=v.entry,lv=inv.level,ma=v.price.ma50,base=(v.decide&&v.decide.base.price)||v.price.sge;
