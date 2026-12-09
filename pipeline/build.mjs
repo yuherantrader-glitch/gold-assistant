@@ -489,7 +489,13 @@ async function main() {
   track.days = track.days.slice(-250);
   const scored = track.days.filter(x => x.done && x.hi != null); let nL = 0, pSum = 0, hit = 0;
   for (const r of scored.slice(-60)) { r.sell.forEach(([p, pr]) => { nL++; pSum += pr; if (r.hi >= p) hit++; }); r.buy.forEach(([p, pr]) => { nL++; pSum += pr; if (r.lo <= p) hit++; }); }
-  decide.track = { last: scored.slice(-1)[0] || null, today: track.days.find(x => x.d === dToday && !x.done) || null, days: scored.slice(-60).length, levels: nL, expect: nL ? Math.round(pSum / nL) : null, actual: nL ? Math.round(hit / nL * 100) : null };
+  // 按标的概率分三档统计（约 7 成 / 5 成 / 3 成），页面用"N 个里摸到 M 个"表达
+  const tiers = [{ k: '约 7 成', lo: 60, hi: 101 }, { k: '约 5 成', lo: 40, hi: 60 }, { k: '约 3 成', lo: 0, hi: 40 }].map(t => ({ ...t, n: 0, hit: 0, exp: 0 }));
+  for (const r of scored.slice(-60)) {
+    const add = (pr, ok) => { const t = tiers.find(t => pr >= t.lo && pr < t.hi); t.n++; t.exp += pr; if (ok) t.hit++; };
+    r.sell.forEach(([p, pr]) => add(pr, r.hi >= p)); r.buy.forEach(([p, pr]) => add(pr, r.lo <= p));
+  }
+  decide.track = { tiers: tiers.filter(t => t.n).map(t => ({ k: t.k, n: t.n, hit: t.hit, exp: Math.round(t.exp / t.n) })), last: scored.slice(-1)[0] || null, today: track.days.find(x => x.d === dToday && !x.done) || null, days: scored.slice(-60).length, levels: nL, expect: nL ? Math.round(pSum / nL) : null, actual: nL ? Math.round(hit / nL * 100) : null };
   if (MODE !== 'test') writeJ(TRACK_PATH, track);
 
   const view = {
