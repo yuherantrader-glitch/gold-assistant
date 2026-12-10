@@ -4,7 +4,7 @@
   "FOMC2026-12-09": 1
  },
  "done": {},
- "sgeDate": "2026-12-09",
+ "sgeDate": "2026-12-10",
  "trendUp": false,
  "entryState": "按单采购",
  "rateBase": {
@@ -30,9 +30,9 @@
   "y2": 4.78
  },
  "limits": {
-  "buy": 786.3,
+  "buy": 792.7,
   "sell": null,
-  "from": "2026-12-09"
+  "from": "2026-12-10"
  },
  "shockSeen": {
   "2026-12-03加密货币暴跌、避险买盘": 1
