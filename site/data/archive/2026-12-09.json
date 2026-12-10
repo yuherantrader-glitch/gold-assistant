@@ -1,15 +1,10 @@
 {
  "asof": {
-  "generated": "2026-12-10T04:30:53.557Z",
-  "generatedBJ": "12/10 12:30",
+  "generated": "2026-12-10T04:45:37.521Z",
+  "generatedBJ": "12/10 12:45",
   "sgeDate": "2026-12-09",
   "usDate": "2026-12-09",
-  "errors": [
-   "上金所基准价: fetch failed",
-   "上金所 Au99.99: fetch failed",
-   "上金所：使用缓存",
-   "上金所分时: fetch failed"
-  ]
+  "errors": []
  },
  "site": {
   "name": "金价执行助手",
@@ -57,13 +52,14 @@
   "gapPct": -4.902749693295516,
   "sigma": 0.3077076072312519,
   "est": {
-   "price": 812.1126710461465,
-   "premium": 2.6813719084401555,
-   "premSrc": "上金所 12-09 收盘",
+   "price": 812.11,
+   "premium": 2.6647362403391526,
+   "premSrc": "上金所 12-10 12:43 成交",
    "gcLive": 3810.7,
-   "fxLive": 6.6702,
-   "time": 1796877032000,
-   "src": "est"
+   "fxLive": 6.6704,
+   "time": 1796877780000,
+   "src": "sge",
+   "hhmm": "12:43"
   }
  },
  "action": {
@@ -123,9 +119,9 @@
  },
  "decide": {
   "base": {
-   "price": 812.1126710461465,
-   "src": "est",
-   "time": 1796877032000
+   "price": 812.11,
+   "src": "sge",
+   "time": 1796877780000
   },
   "trendUp": false,
   "opts": [
