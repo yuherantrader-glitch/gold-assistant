@@ -95,7 +95,7 @@ details.card>.body{padding:0 14px 12px}
 <body>
 <div class="wrap">
 <header>
-  <div class="brand"><b id="siteName">金价执行助手</b><span id="asof">加载中…</span></div>
+  <div class="brand"><b id="siteName">现货商中短期参考</b><span id="asof">加载中…</span></div>
   <div class="px"><span class="v" id="px">—</span><span class="u" id="pxu">元/克 · 上金所 Au99.99</span><span class="chg" id="chg"></span></div>
   <div class="est" id="est"></div>
 </header>
@@ -293,13 +293,13 @@ function renderExtra(v){
   const ic=ok=>`<span style="color:${ok?'#2d6b3f':'#b9b09c'};font-size:16px">${ok?'●':'○'}</span>`;
   const row=(name,m)=>{const ok=base>m,gap=Math.max(5,Math.round((m-base)/5)*5),pw=Math.max(4,Math.min(100,100-(m-base)/m*1000));return `<div class="row2">${ic(ok)}站上 ${name} ${f0(m)}<span class="r">${ok?'已站上':`差约 ${gap} 元`}</span></div>${ok?'':`<div class="pbar"><i style="width:${pw.toFixed(0)}%"></i></div>`}`};
   const S=inv.stats,rc=inv.rateCycle;
-  $('inv2').innerHTML=`<div style="display:flex;align-items:center"><span class="muted">库存方向（看 1–3 个月）</span><span class="lv" style="margin-left:auto;${col}">${esc(lv)}</span></div>
+  $('inv2').innerHTML=`<div style="display:flex;align-items:center"><span style="font-size:17px;font-weight:600;color:var(--ink)">中期决策参考</span><span class="muted" style="font-size:13px;margin-left:8px">库存方向 · 看 1–3 个月</span><span class="lv" style="margin-left:auto;${col}">${esc(lv)}</span></div>
   <div style="font-size:18px;font-weight:600;margin:4px 0 2px">${head}</div>
   ${row('150 日线',m150)}${row('50 日线',m50)}
   <div class="muted" style="font-size:12px;margin-top:8px">两线都站上 → 可以补库；只站上 150 日线 → 正常备货${S?`<br>历史（${esc(S.src)}）：两线之上上涨 ${S.H[0]}%、平均 +${S.H[1]}%；150 日线下 ${S.L[0]}%、+${S.L[1]}%`:''}${macroTxt(rc,inv.macro)}${v.cb?' · 长期托底：'+esc((v.cb.text.match(/波兰[^，。]*/)||[''])[0]):''}</div>`;
 }
 function render(v){
-  document.title=v.site.name; $('siteName').textContent=v.site.name;
+  document.title=v.site.name;
   $('asof').textContent=`收盘 ${v.asof.sgeDate} · 更新 ${v.asof.generatedBJ}`;
   const E=v.price.est,closeT=Date.parse(v.asof.sgeDate+'T07:30:00Z'),fresh=E&&E.time>closeT,c=$('chg'),hm=t=>new Date(t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'});
   if(fresh){const d=E.price-v.price.sge;$('px').textContent=f1(E.price);$('pxu').textContent=E.src==='sge'?`元/克 · 上金所 Au99.99 ${E.hhmm||hm(E.time)}`:`元/克 · 估算 ${hm(E.time)}`;c.textContent=`${d>=0?'+':''}${f1(d)} 元`;c.className='chg '+(d>=0?'up':'dn');
