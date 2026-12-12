@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-12T09:00:51.256Z",
-  "generatedBJ": "12/12 17:00",
+  "generated": "2026-12-12T09:15:32.308Z",
+  "generatedBJ": "12/12 17:15",
   "sgeDate": "2026-12-11",
   "usDate": "2026-12-11",
   "errors": []
@@ -251,7 +251,7 @@
    "raw": false,
    "valid": true,
    "usDate": "2026-12-11",
-   "pct": 18,
+   "pct": 19,
    "reasons": [],
    "n": 413,
    "oos": {
