@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-12T02:45:31.788Z",
-  "generatedBJ": "12/12 10:45",
+  "generated": "2026-12-12T03:00:50.108Z",
+  "generatedBJ": "12/12 11:00",
   "sgeDate": "2026-12-11",
   "usDate": "2026-12-11",
   "errors": []
@@ -56,10 +56,10 @@
    "premium": 2.46575969961566,
    "premSrc": "上金所 12-11 收盘",
    "gcLive": 3753.4,
-   "fxLive": 6.6803,
+   "fxLive": 6.6723,
    "time": 1797186594000,
    "src": "sge",
-   "hhmm": "10:43"
+   "hhmm": "10:58"
   }
  },
  "action": {
@@ -252,7 +252,7 @@
    "raw": false,
    "valid": true,
    "usDate": "2026-12-11",
-   "pct": 16,
+   "pct": 15,
    "reasons": [],
    "n": 413,
    "oos": {
