@@ -318,7 +318,7 @@ function render(v){
   $('bandNote').textContent=gp?`以盘中估算 ${f1(gp.est)} 为中心（收盘后行情跳空），不预测方向`:'以最近收盘为中心，不预测方向';
   $('bands').innerHTML=bandHTML(v.band.d5,'5 个交易日',ctr,a.buy.price||a.sell.price)+bandHTML(v.band.d20,'20 个交易日',ctr)+`<div class="muted">历史校准：5 日约 68% 区间实际覆盖 ${v.band.cover.d5}，20 日 ${v.band.cover.d20}。年化波动 ${(v.price.sigma*100).toFixed(0)}%。</div>`;
 
-  const sh=v.shocks||[];
+  const sh=(v.shocks||[]).filter(x=>x.until>=new Date(Date.now()+8*3600e3).toISOString().slice(0,10));
   $('events').innerHTML=sh.map(x=>`<div class="row"><span class="l"><span class="chip blue">突发</span> ${esc(x.title)}<br><span class="muted">${esc(x.note||'')}</span></span><span class="r">${esc(x.date.slice(5))}–${esc(x.until.slice(5))}<br><span class="chip blue">波动 ×${x.mult}</span></span></div>`).join('')+(v.events.length?v.events.map(e=>`<div class="row"><span class="l">${esc(e.name)}<br><span class="muted">${esc(e.usDate)} 美东 · 北京 ${esc(e.bjTime)}</span></span><span class="r">反应看 ${esc((e.reactDay||'').slice(5))}<br>${e.mult>1?`<span class="chip blue">波动 ×${e.mult}</span>`:'<span class="muted">未回测</span>'}</span></div>`).join(''):'<div class="muted">未来 10 个交易日无已登记的重大事件。</div>')
     +(v.events.some(e=>e.inWindow5&&e.mult>1)?'<div class="why">5 日内有重大事件：大额买卖建议拆两半，事件前一半，反应日后一半。</div>':'');
   const fed=v.fed;
