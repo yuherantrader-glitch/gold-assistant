@@ -337,7 +337,7 @@ async function main() {
   const todayBJ = bjDate.format(new Date());
   const evAll = G.events(last.d, fut, CFG.fed.fomc, CFG.events_extra);
   // 突发事件（manual.json 的 shocks，人工登记）：在 date–until 之间放宽区间，不改库存结论
-  const shocks = (CFG.shocks || []).filter(x => x && x.title && x.date && x.until && x.until >= last.d).map(x => ({ ...x, mult: Math.max(1, Math.min(2, +x.mult || 1.3)) }));
+  const shocks = (CFG.shocks || []).filter(x => x && x.title && x.date && x.until && x.until >= new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10))  /* 按北京时间今天判断是否过期 */.map(x => ({ ...x, mult: Math.max(1, Math.min(2, +x.mult || 1.3)) }));
   const multFor = days => days.map(d => Math.max(1, ...evAll.filter(e => e.reactDay === d).map(e => e.mult), ...shocks.filter(x => d >= x.date && d <= x.until).map(x => x.mult)));
   const b5 = G.band(last.c, sig, 5, multFor(fut.slice(0, 5)));
   const b20 = G.band(last.c, sig, 20, multFor(fut.slice(0, 20)));
