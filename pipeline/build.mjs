@@ -658,8 +658,8 @@ async function main() {
     const wk = dToday; if (st.weeklySent !== wk) { st.weeklySent = wk;
       const W = GR.week, K = ['rate', 'usd', 'risk', 'growth', 'mom'], nm = G.GRAM_NAME;
       const top = K.map(k => [k, W[k]]).sort((a2, b2) => Math.abs(b2[1]) - Math.abs(a2[1])).slice(0, 2).map(([k, x]) => `${nm[k]} ${pct(x)}`).join('、');
-      const sh = [...K, 'other'].map(k => [k, GR.share[k]]).filter(([, x]) => x > 0.02).sort((a2, b2) => b2[1] - a2[1]).slice(0, 3).map(([k, x]) => `${nm[k]} ${Math.round(x * 100)}%`).join('、');
-      msgs.push(['上周金价驱动', `上周（${W.from.slice(5)}–${W.to.slice(5)}，美东）国际金价 ${pct(W.total)}：主要来自 ${top}；其他（央行购金、资金流等）${pct(W.other)}。近 ${GR.shareWin} 个交易日谁在主导：${sh}。${crowd && crowd.pct != null ? `COMEX 基金持仓 ${crowd.level}（近 3 年 ${crowd.pct}% 分位）。` : ''}归因只解释已发生的涨跌，不预测。`]);
+      const sh = K.map(k => [k, GR.m20[k]]).sort((a2, b2) => Math.abs(b2[1]) - Math.abs(a2[1])).slice(0, 2).map(([k, x]) => `${nm[k]} ${pct(x)}`).join('、');
+      msgs.push(['上周金价驱动', `上周（${W.from.slice(5)}–${W.to.slice(5)}，美东）国际金价 ${pct(W.total)}：主要来自 ${top}；其他（央行购金、资金流等）${pct(W.other)}。近 20 个交易日国际金价累计 ${pct(GR.m20.total)}，主要来自 ${sh}，其他 ${pct(GR.m20.other)}。${crowd && crowd.pct != null ? `COMEX 基金持仓 ${crowd.level}（近 3 年 ${crowd.pct}% 分位）。` : ''}归因只解释已发生的涨跌，不预测。`]);
     }
   }
   // 每次运行最多推一条：结论只写一遍，这次的原因逐条列出
