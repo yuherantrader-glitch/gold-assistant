@@ -121,7 +121,8 @@ function levelStat(M, side, base, price, sigEff1, tau) {
 // ---------- 偏涨日评分（v1.8）----------
 // 逻辑回归权重：期金 2015–2021 年拟合（目标：2 天内涨过 +0.5σ），2022–2026 样本外评分前 20% 的日子成交 78% vs 其他 72%
 const OPP_W = { c: 0.46, r: -0.18, up: 0.16, tip: 0.16, dx: -0.02, nq: 0.06, btc: 0.08, vix: 0.12, dropTail: 0.24, jumpTail: 0.27 };
-const OPP_NAME = { r: '金价前一天下跌', up: '上升趋势', tip: '实际利率下降', nq: '美股上涨', btc: '加密货币上涨', vix: '市场波动升温', dropTail: '金价急跌后易反弹', jumpTail: '金价急涨后波动放大', dx: '美元走弱' };
+// 理由按世界黄金协会 GRAM 的四类驱动归类（v2.0）
+const OPP_NAME = { r: '动量：金价前一天下跌', up: '动量：上升趋势', tip: '机会成本：实际利率下降', nq: '经济扩张：美股上涨', btc: '风险偏好：加密货币上涨', vix: '风险：市场波动升温', dropTail: '动量：急跌后易回补', jumpTail: '动量：急涨后冲劲延续', dx: '机会成本：美元走弱' };
 function oppSeries(Y) { // Y: {gc, tip, nq, btc, vix, dx} 各为 yahoo() 结果
   // 用"最近一个已过美东 17:00 的交易日"截断（期金 18:00 开夜盘后，当天日线会被 yahoo() 当成未收完）
   const nyNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
@@ -298,6 +299,47 @@ async function fetchSentiment() {
   return list;
 }
 
+// ---------- COMEX 黄金持仓（CFTC 分类持仓报告，管理基金）----------
+// 每周二的持仓，周五美东 15:30 公布；按"周二 + 4 天"之后才算已知，避免用到未公布的数据
+async function fetchCFTC() {
+  const cp = path.join(CACHE, 'cftc_gold.json'); const cache = readJ(cp, []);
+  const rows = await safe('CFTC 黄金持仓', async () => {
+    const q = 'https://publicreporting.cftc.gov/resource/72hh-3qpy.json?cftc_contract_market_code=088691&$select=report_date_as_yyyy_mm_dd,open_interest_all,m_money_positions_long_all,m_money_positions_short_all&$order=report_date_as_yyyy_mm_dd&$limit=5000';
+    const j = JSON.parse(await http(q));
+    return j.map(x => ({ d: String(x.report_date_as_yyyy_mm_dd).slice(0, 10), oi: +x.open_interest_all, L: +x.m_money_positions_long_all, S: +x.m_money_positions_short_all })).filter(x => x.oi > 0 && Number.isFinite(x.L) && Number.isFinite(x.S));
+  }, null);
+  if (rows && rows.length > 300) { writeJ(cp, rows); return rows; }
+  if (rows) errors.push(`CFTC：只取到 ${rows.length} 周，字段可能变了`);
+  if (cache.length) errors.push('CFTC：使用缓存'); return cache;
+}
+// 拥挤度 = 管理基金净多头 ÷ 总持仓，在近 3 年（156 周）里的分位；并用期金日线当场检验它对两天波动、60 天方向有没有稳定作用
+function crowding(pos, OS) {
+  if (!pos || pos.length < 200) return null;
+  const W = pos.map((x, i) => { const sh = (x.L - x.S) / x.oi; const win = pos.slice(Math.max(0, i - 155), i + 1).map(y => (y.L - y.S) / y.oi); return { d: x.d, avail: new Date(Date.parse(x.d) + 4 * 864e5).toISOString().slice(0, 10), sh, pct: win.length >= 104 ? win.filter(v => v <= sh).length / win.length : null }; });
+  const last = W[W.length - 1]; const out = { date: last.d, share: +(last.sh * 100).toFixed(1), pct: last.pct == null ? null : Math.round(last.pct * 100) };
+  out.level = last.pct == null ? '—' : last.pct >= 0.8 ? '偏拥挤' : last.pct <= 0.2 ? '偏冷清' : '正常';
+  if (OS && OS.g && OS.length > 500) {
+    const g = OS.g; let j = -1; const S = {};
+    for (const o of OS) {
+      while (j + 1 < W.length && W[j + 1].avail <= o.d) j++; if (j < 0 || W[j].pct == null) continue;
+      const i = o.i, c = g[i].c, per = o.d < '2022-01-01' ? 'p1' : 'p2', grp = W[j].pct >= 0.8 ? 'hi' : W[j].pct <= 0.2 ? 'lo' : 'mid';
+      if (g[i + 2] && g[i + 1].l > 0 && g[i + 2].l > 0) { const lo = Math.min(g[i + 1].l, g[i + 2].l), hi = Math.max(g[i + 1].h, g[i + 2].h), dn = lo <= c * Math.exp(-o.sg), up = hi >= c * Math.exp(o.sg); for (const G2 of [grp, 'all']) { const a = ((S[per] = S[per] || {})[G2] = S[per][G2] || { n: 0, dn: 0, up: 0, n60: 0, up60: 0 }); a.n++; if (dn) a.dn++; if (up) a.up++; } }
+      if (g[i + 60]) for (const G2 of [grp, 'all']) { S[per] = S[per] || {}; const a = S[per][G2] || (S[per][G2] = { n: 0, dn: 0, up: 0, n60: 0, up60: 0 }); a.n60++; if (g[i + 60].c > c) a.up60++; }
+    }
+    const r = (a, k, n) => a && a[n] ? Math.round(a[k] / a[n] * 100) : null;
+    const st = {}; for (const per of ['p1', 'p2']) { st[per] = {}; for (const grp of ['hi', 'lo', 'all']) { const a = S[per] && S[per][grp]; st[per][grp] = { n: a ? a.n : 0, dn2: r(a, 'dn', 'n'), up2: r(a, 'up', 'n'), n60: a ? a.n60 : 0, up60: r(a, 'up60', 'n60') }; } }
+    const both = f => ['p1', 'p2'].every(p => f(st[p]));
+    out.stats = st;
+    out.crowdedDown = both(s => s.hi.n >= 80 && s.hi.dn2 - s.all.dn2 >= 3); // 拥挤时两天内下探 1 个波动更常见
+    out.lightUp = both(s => s.lo.n60 >= 80 && s.lo.up60 - s.all.up60 >= 5); // 冷清时 60 天上涨更常见
+    const p2 = st.p2;
+    out.read = out.level === '偏拥挤' && out.crowdedDown ? `基金多头拥挤：2022 年以来同类日子两天内跌过 1 个日波动 ${p2.hi.dn2}%（平时 ${p2.all.dn2}%），买单可以挂低一点，卖单别拖`
+      : out.level === '偏冷清' && out.lightUp ? `基金多头冷清：2022 年以来同类日子 60 天后上涨 ${p2.lo.up60}%（平时 ${p2.all.up60}%），配合补库条件可以略积极`
+      : '只作背景：近 10 年检验未发现拥挤度对两天波动或 60 天方向有稳定作用';
+  }
+  return out;
+}
+
 // ---------- 推送 ----------
 async function postJ(url, body) { const t = await http(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, 1); try { return JSON.parse(t); } catch { return {}; } }
 const CHANNELS = [
@@ -326,6 +368,7 @@ async function main() {
     safe('上金所分时', fetchSgeLive, null), safe('Yahoo GVZ', () => yahoo('^GVZ', '5y'), null),
   ]);
   const [y10gc, y10tip, y10nq, y10btc, y10vix, y10dx] = await Promise.all(['GC=F', 'TIP', '^IXIC', 'BTC-USD', '^VIX', 'DX-Y.NYB'].map(sym => safe(`Yahoo ${sym} 10 年`, () => yahoo(sym, '10y'), null)));
+  const cftc = await fetchCFTC();
   if (!sge.length) throw new Error('没有上金所数据，无法生成');
 
   const closes = sge.map(x => x.c); const n = sge.length; const last = sge[n - 1], prev = sge[n - 2];
@@ -389,6 +432,14 @@ async function main() {
       const rows = []; for (let i = 1; i < gc.rows.length; i++) { const d = gc.rows[i].d, p = gc.rows[i - 1].d; if (rm.has(d) && rm.has(p) && dm.has(d) && dm.has(p)) rows.push({ d, g1: Math.log(gc.rows[i].c / gc.rows[i - 1].c) * 100, dReal: (rm.get(d) - rm.get(p)) * 100, dDxy: Math.log(dm.get(d) / dm.get(p)) * 100 }); }
       const u = G.usdAttribution(rows); if (u) { u.date = rows[rows.length - 1].d; attrib.usd = u; }
     }
+  }
+  // GRAM 式日度归因（v2.0）：期金日涨跌 ~ 实际利率 + 美元 + VIX + 纳指 + 前 5 日动量，近 500 个交易日滚动估计
+  if (y10gc && y10dx && y10vix && y10nq) {
+    const rm = new Map(tReal.filter(r => Number.isFinite(r.y10)).map(r => [r.d, r.y10]));
+    const mp = src => new Map(src.rows.map(x => [x.d, x.c])), D = mp(y10dx), V = mp(y10vix), Q = mp(y10nq), g = y10gc.rows, rows = [];
+    const lr = (m, d, p) => m.has(d) && m.has(p) ? Math.log(m.get(d) / m.get(p)) * 100 : NaN;
+    for (let i = 6; i < g.length; i++) { const d = g[i].d, p = g[i - 1].d; rows.push({ d, g: Math.log(g[i].c / g[i - 1].c) * 100, rate: rm.has(d) && rm.has(p) ? (rm.get(d) - rm.get(p)) * 100 : NaN, usd: lr(D, d, p), risk: lr(V, d, p), growth: lr(Q, d, p), mom: Math.log(g[i - 1].c / g[i - 6].c) * 100 }); }
+    attrib.gram = G.gramAttribution(rows);
   }
 
   // ---------- 国内升贴水：午盘基准价 − 同一时刻国际现货价（期金扣持有成本 × 汇率 ÷ 31.1035） ----------
@@ -499,6 +550,7 @@ async function main() {
       TM = T2; tmNote += ' · 偏涨日修正';
     }
   }
+  const crowd = crowding(cftc, OS);
   const decide = { base: { price: baseP, src: useEst ? est.src : 'close', time: useEst ? est.time : null }, trendUp, opts: [], buy: {}, sell: {},
     sigma1: sig1, gvz: gvz && gvz.rows.length ? gvz.rows[gvz.rows.length - 1].c : null, calib: { from: TM.from, n: TM[1].n, note: tmNote }, opp };
   for (const [h, lb] of [[1, '今天'], [2, '2 天']]) {
@@ -563,7 +615,7 @@ async function main() {
     events: evAll.filter(e => (e.reactDay || e.usDate) <= fut[9]).map(e => ({ ...e, inWindow5: fut.slice(0, 5).includes(e.reactDay) })),
     fed: { target: CFG.fed.target, effr, y2: nomLast?.y2, y2chgBp: nomLast && nomPrev ? (nomLast.y2 - nomPrev.y2) * 100 : null, m3: nomLast?.m3, meetings: fw.slice(0, 6) },
     entry, steps: { d: stD[n - 1], w: stepW, names: G.STEP_NAMES },
-    inventory: inv, sentiment: senti, views: CFG.views, attribution: attrib, premium,
+    inventory: inv, crowd, sentiment: senti, views: CFG.views, attribution: attrib, premium,
     history: sge.slice(-130).map((x, i, a) => ({ d: x.d, c: x.c, m50: ma50[n - a.length + i] })),
   };
 
@@ -600,6 +652,16 @@ async function main() {
   if (st.limits && newDay) { const L = st.limits; if (L.buy && last.l <= L.buy) msgs.push(['买入挂单价已到', `${last.d} 最低 ${f1(last.l)} 元，已触及买入挂单价 ${f1(L.buy)} 元。`]); if (L.sell && last.h >= L.sell) msgs.push(['卖出挂单价已到', `${last.d} 最高 ${f1(last.h)} 元，已触及卖出挂单价 ${f1(L.sell)} 元。`]); }
   const ra = G.rateAlerts(fw, nomLast?.y2, st.rateBase); if (ra.alerts.length) msgs.push([`利率预期${ra.alerts[0].type}`, `${ra.alerts.map(a => a.text).join('；')}。${ra.alerts[0].type === '偏鸽' ? '偏鸽是加库存的条件之一，还需金价站上 50 日线，以收盘后数据为准。' : '偏鹰冲击当天金价常反向、波动放大，但历史上没有 5–20 日的延续，不追空。'}下次议息：${fw[0] ? fw[0].date + '，累计定价 ' + (fw[0].cumBp > 0 ? '+' : '') + fw[0].cumBp.toFixed(0) + 'bp' : '—'}。`]);
 
+  // 每周一早上（北京 7 点后第一次运行）推一条"上周驱动排行"，manual.json 的 weekly=false 可关闭
+  const GR = attrib.gram;
+  if (CFG.weekly !== false && GR && bjNow.getUTCDay() === 1 && bjNow.getUTCHours() >= 7) {
+    const wk = dToday; if (st.weeklySent !== wk) { st.weeklySent = wk;
+      const W = GR.week, K = ['rate', 'usd', 'risk', 'growth', 'mom'], nm = G.GRAM_NAME;
+      const top = K.map(k => [k, W[k]]).sort((a2, b2) => Math.abs(b2[1]) - Math.abs(a2[1])).slice(0, 2).map(([k, x]) => `${nm[k]} ${pct(x)}`).join('、');
+      const sh = [...K, 'other'].map(k => [k, GR.share[k]]).filter(([, x]) => x > 0.02).sort((a2, b2) => b2[1] - a2[1]).slice(0, 3).map(([k, x]) => `${nm[k]} ${Math.round(x * 100)}%`).join('、');
+      msgs.push(['上周金价驱动', `上周（${W.from.slice(5)}–${W.to.slice(5)}，美东）国际金价 ${pct(W.total)}：主要来自 ${top}；其他（央行购金、资金流等）${pct(W.other)}。近 ${GR.shareWin} 个交易日谁在主导：${sh}。${crowd && crowd.pct != null ? `COMEX 基金持仓 ${crowd.level}（近 3 年 ${crowd.pct}% 分位）。` : ''}归因只解释已发生的涨跌，不预测。`]);
+    }
+  }
   // 每次运行最多推一条：结论只写一遍，这次的原因逐条列出
   if (MODE === 'test') await push('金价执行助手 · 测试', card('测试消息：推送配置成功。'));
   else if (msgs.length) await push(msgs.length === 1 ? msgs[0][0] : `${msgs[0][0]} 等 ${msgs.length} 项`, card(msgs.length === 1 ? msgs[0][1] : '\n' + msgs.map(([t, w]) => `· ${t}：${w}`).join('\n')));
