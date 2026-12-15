@@ -266,7 +266,7 @@
     if (inv.ma150 != null) {
       if (lv === '低库存') lines.push(`加库存还差：金价站上 150 日线（约 ${f0(inv.ma150)} 元）`);
       else if (!hi) lines.push(`回调中：重新站上 50 日线（约 ${f0(inv.ma50)} 元）再补库`);
-      else lines.push(`可以补库：跌破 50 日线（约 ${f0(inv.ma50)} 元）时降回正常库存`);
+      else lines.push(`可以补库：跌破 150 日线（约 ${f0(inv.ma150)} 元）时改回按单采购`);
     } else {
     const miss = []; if (!entry.trendUp) miss.push(`金价站上 50 日线（约 ${f0(entry.ma50)} 元）`); if (!entry.rateOK) miss.push('2 年期美债回落、加息预期降温');
     if (entry.state === '按单采购' || entry.state === '准备补库') lines.push(`加库存还差：${miss.join('、')}`);
