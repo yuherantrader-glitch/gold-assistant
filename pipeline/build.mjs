@@ -395,18 +395,18 @@ async function main() {
   const stW = G.steps(wk.map(x => x.c)); const stepW = stW.length > 1 ? stW[stW.length - 2] : 0;
 
   const senti = G.sentiment(sentiList);
-  // 库存方向（v1.9）：150 日线定方向，50 日线看是否回调中；利率周期只作背景，不参与判断
-  // 回测（项目文档《库存方向准确率回测》）：上金所 2017–2026 两线之上 60 天上涨 77%、均 +5.1%；150 日线下 55%、+0.6%；期金 2006–16、2017–26 两段方向一致
+  // 库存方向（v2.4）：只看 150 日线，两档；利率周期只作背景，不参与判断
+  // 回测（项目文档《库存方向准确率回测》12-15）：上金所 2017–2026 线上 60 天上涨 73%、均 +4.5%，线下 54%、+0.4%；去掉 50 日线后收益略高、换档减半、回撤略大
   const ma150 = G.sma(closes, 150);
   const rateCycle = (() => { const r = tNom.filter(x => Number.isFinite(x.m3) && x.m3 > 0); if (r.length < 160) return null; const med = a => { const q = [...a].sort((x, y) => x - y); return q[q.length >> 1]; }; const pAt = i => med(r.slice(i - 19, i + 1).map(x => x.m3)); const i = r.length - 1, d = pAt(i) - pAt(i - 126); return { phase: d >= 0.2 ? '加息周期' : d <= -0.2 ? '降息周期' : '暂停', chg: +d.toFixed(2) }; })();
   const inv = (() => {
     const c0 = closes[n - 1], m150 = ma150[n - 1], m50v = ma50[n - 1], above150 = c0 > m150, above50 = c0 > m50v;
-    const level = !above150 ? '低库存' : above50 ? '高库存' : '正常库存';
-    const why = !above150 ? '金价在 150 日线下方' : above50 ? '金价在 150 日线和 50 日线上方' : '金价在 150 日线上方，但跌破 50 日线（回调中）';
+    const level = above150 ? '高库存' : '低库存';
+    const why = above150 ? '金价在 150 日线上方' : '金价在 150 日线下方';
     // 宏观背景（不参与判断）：实际利率、美元近一月变化
     const rv = tReal.filter(r => Number.isFinite(r.y10)), dr = dxy && dxy.rows ? dxy.rows : [];
     const macro = { real20bp: rv.length > 21 ? Math.round((rv[rv.length - 1].y10 - rv[rv.length - 21].y10) * 100) : null, dxy20pct: dr.length > 21 ? +((dr[dr.length - 1].c / dr[dr.length - 21].c - 1) * 100).toFixed(1) : null };
-    return { level, why, ma150: m150, ma50: m50v, above150, above50, rateCycle, macro, stats: { H: [77, 5.1], N: [59, 2.9], L: [55, 0.6], src: '上金所 2017–2026 年，之后 60 天' } };
+    return { level, why, ma150: m150, ma50: m50v, above150, above50, rateCycle, macro, stats: { H: [73, 4.5], L: [54, 0.4], src: '上金所 2017–2026 年，之后 60 天' } };
   })();
   const action = G.execution(last.c, sig5, trendUp);
 
@@ -650,7 +650,7 @@ async function main() {
   for (const x of shocks) { const k = x.date + x.title; if (!st.shockSeen[k]) { st.shockSeen[k] = 1; msgs.push([`突发：${x.title}`, `${x.note || ''}${x.note ? '。' : ''}${x.until} 前价格区间按 ${x.mult} 倍波动放宽；库存结论仍按 150 日线和 50 日线判断，不因单条消息改变。`]); } }
   if (gap) { const k = gap.baseDate + (gap.pct > 0 ? '+' : '-'); if (st.gapSeen !== k) { st.gapSeen = k; msgs.push([`异动：预计${gap.pct > 0 ? '高' : '低'}开${gY}`, `上金所 ${gap.baseDate} 收盘 ${f1(gap.base)} 元后，国际金价与汇率变动，估算现价比收盘${gap.pct > 0 ? '高' : '低'}${gY}（波动明显大于平时）。挂单价已按估算价重算；${gap.toMa50Pct < 0 ? `离 50 日线（约 ${ma50[n - 1].toFixed(0)}）还差约 ${Math.max(5, Math.round((ma50[n - 1] - gap.est) / 5) * 5)} 元` : `已在 50 日线（约 ${ma50[n - 1].toFixed(0)}）上方`}${(gap.toMa50Pct > 0) !== trendUp ? '，若收盘守住，买卖做法将切换' : '，库存结论不变'}。`]); } }
   if (st.limits && newDay) { const L = st.limits; if (L.buy && last.l <= L.buy) msgs.push(['买入挂单价已到', `${last.d} 最低 ${f1(last.l)} 元，已触及买入挂单价 ${f1(L.buy)} 元。`]); if (L.sell && last.h >= L.sell) msgs.push(['卖出挂单价已到', `${last.d} 最高 ${f1(last.h)} 元，已触及卖出挂单价 ${f1(L.sell)} 元。`]); }
-  const ra = G.rateAlerts(fw, nomLast?.y2, st.rateBase); if (ra.alerts.length) msgs.push([`利率预期${ra.alerts[0].type}`, `${ra.alerts.map(a => a.text).join('；')}。${ra.alerts[0].type === '偏鸽' ? '偏鸽是加库存的条件之一，还需金价站上 50 日线，以收盘后数据为准。' : '偏鹰冲击当天金价常反向、波动放大，但历史上没有 5–20 日的延续，不追空。'}下次议息：${fw[0] ? fw[0].date + '，累计定价 ' + (fw[0].cumBp > 0 ? '+' : '') + fw[0].cumBp.toFixed(0) + 'bp' : '—'}。`]);
+  const ra = G.rateAlerts(fw, nomLast?.y2, st.rateBase); if (ra.alerts.length) msgs.push([`利率预期${ra.alerts[0].type}`, `${ra.alerts.map(a => a.text).join('；')}。${ra.alerts[0].type === '偏鸽' ? '利率只作背景，库存方向仍看金价是否站上 150 日线。' : '偏鹰冲击当天金价常反向、波动放大，但历史上没有 5–20 日的延续，不追空。'}下次议息：${fw[0] ? fw[0].date + '，累计定价 ' + (fw[0].cumBp > 0 ? '+' : '') + fw[0].cumBp.toFixed(0) + 'bp' : '—'}。`]);
 
   // 每周一早上（北京 7 点后第一次运行）推一条"上周驱动排行"，manual.json 的 weekly=false 可关闭
   const GR = attrib.gram;
