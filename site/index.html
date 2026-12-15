@@ -89,6 +89,9 @@ details.card>.body{padding:0 14px 12px}
 .trow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.trow span{font-size:13px;padding:3px 8px;border-radius:12px;background:#f1ebdd;color:#6b6252}.trow span.ok{background:#e2f1e6;color:#2d6b3f}
 .pbar{height:6px;background:#eee8da;border-radius:3px;margin-top:6px}.pbar i{display:block;height:6px;border-radius:3px;background:#e0a12a}
 .sec-title{font-size:12px;color:var(--ink3);margin:4px 2px 8px}
+.gbar{display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0}.gbar .gn{width:104px;white-space:nowrap;color:var(--ink2)}.gbar .gt{flex:1;height:10px;position:relative}.gbar .gt i{position:absolute;top:0;height:10px;border-radius:3px}.gbar .gt b{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--ink3)}.gbar .gv{width:64px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.gshare{display:flex;height:14px;border-radius:5px;overflow:hidden;margin:6px 0 4px}.gshare i{display:block}
+.glg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--ink2)}.glg span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:4px;vertical-align:-1px}
 </style>
 <script>var _hmt=_hmt||[];(function(){var hm=document.createElement("script");hm.src="https://hm.baidu.com/hm.js?30e59779342c9b9ee15cf01bf821e375";var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);})();</script>
 </head>
@@ -119,6 +122,10 @@ details.card>.body{padding:0 14px 12px}
   <ul id="conclList"></ul>
 </section>
 <div class="sec-title">更多数据（点开查看）</div>
+
+<details class="card" data-sec="attrib"><summary><span class="t">金价为什么动</span><span class="s" id="sum-attrib"></span></summary><div class="body">
+  <div id="attrib"></div>
+</div></details>
 
 <details class="card" data-sec="action"><summary><span class="t">今天怎么做</span><span class="s" id="sum-action"></span></summary><div class="body">
   <div style="margin-bottom:8px"><span class="chip" id="regime">—</span></div>
@@ -277,8 +284,26 @@ function macroTxt(rc,M){const p=[];if(rc)p.push(`美联储${rc.phase}${rc.phase=
   if(M&&M.real20bp!=null)p.push(Math.abs(M.real20bp)<5?'实际利率近一月持平':`实际利率近一月 ${M.real20bp>0?'+':''}${M.real20bp}bp（${M.real20bp>0?'逆风':'顺风'}）`);
   if(M&&M.dxy20pct!=null)p.push(Math.abs(M.dxy20pct)<0.5?'美元近一月持平':`美元近一月 ${M.dxy20pct>0?'+':''}${M.dxy20pct}%（${M.dxy20pct>0?'逆风':'顺风'}）`);
   return p.length?`<br>宏观背景（不参与判断）：${p.join(' · ')}`:''}
-function whyTxt(v){const A=v.attribution&&v.attribution.usd;if(!A||!A.today)return '';const t=A.today,base=(v.decide&&v.decide.base.price)||v.price.sge,y=x=>`${x>=0?'+':''}${f1(x/100*base)} 元`;
+const GC={mom:'#d9a93a',risk:'#e08a5b',usd:'#5b8fd0',growth:'#6aa97a',rate:'#2f5f9a',other:'#b9b09c'};
+const GK=['mom','risk','usd','growth','rate'];
+const GS={mom:'动量',risk:'风险与不确定性',usd:'机会成本·美元',growth:'经济扩张',rate:'机会成本·利率',other:'其他'};
+function whyTxt(v){const Gm=v.attribution&&v.attribution.gram;
+  if(Gm&&Gm.today){const t=Gm.today,base=(v.decide&&v.decide.base.price)||v.price.sge,y=x=>`${x>=0?'+':''}${f1(x/100*base)} 元`;
+    const top=GK.map(k=>[k,t[k]]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,2).map(([k,x])=>`${esc(Gm.names[k])} ${y(x)}`).join('，');
+    return `国际金价 ${esc(Gm.date.slice(5))} ${t.total>=0?'涨':'跌'} ${Math.abs(t.total).toFixed(1)}%，折合约 ${y(t.total)}/克：${top}，其他（央行购金、资金流等）${y(t.other)}`}
+  const A=v.attribution&&v.attribution.usd;if(!A||!A.today)return '';const t=A.today,base=(v.decide&&v.decide.base.price)||v.price.sge,y=x=>`${x>=0?'+':''}${f1(x/100*base)} 元`;
   return `国际金价 ${A.date?esc(A.date.slice(5))+' ':''}${t.total>=0?'涨':'跌'} ${Math.abs(t.total).toFixed(1)}%，折合约 ${y(t.total)}/克：美元${t.dDxy>=0?'走强':'走弱'}贡献 ${y(t.dxy)}，实际利率${t.dReal>=0?'上升':'下降'}贡献 ${y(t.real)}，其他（央行购金、避险等）${y(t.other)}`}
+function attribHTML(v){const Gm=v.attribution&&v.attribution.gram,pm=v.premium,base=(v.decide&&v.decide.base.price)||v.price.sge,y=x=>`${x>=0?'+':''}${f1(x/100*base)} 元`;
+  let h='';
+  if(pm&&pm.change){const c=pm.change;h+=`<div style="font-size:14px;font-weight:600">人民币金价 ${esc(pm.date.slice(5))} 较前一日 ${y(c.totalPct)}/克</div><div class="muted" style="font-size:13px;margin:2px 0 10px">= 国际金价 ${y(c.usdGoldPct)} + 人民币汇率 ${y(c.fxPct)} + 国内升贴水 ${y(c.premiumPct)}（午盘基准价口径，算术拆分）</div>`;}
+  if(Gm&&Gm.today){const t=Gm.today,mx=Math.max(...[...GK,'other'].map(k=>Math.abs(t[k])),0.05);
+    const bar=k=>{const x=t[k],w=Math.min(50,Math.abs(x)/mx*50);return `<div class="gbar"><span class="gn">${GS[k]}</span><span class="gt"><b></b><i style="background:${GC[k]};${x>=0?`left:50%`:`left:${50-w}%`};width:${w}%"></i></span><span class="gv">${y(x)}</span></div>`};
+    h+=`<div style="font-size:14px;font-weight:600">国际金价 ${esc(Gm.date.slice(5))}（美东）${pct(t.total)}，拆成五类驱动</div><div class="muted" style="font-size:12px;margin-bottom:2px">单位：元/克（按现价折算）</div>${[...GK,'other'].map(bar).join('')}`;
+    const S=Gm.share,tot=[...GK,'other'].reduce((a,k)=>a+Math.max(0,S[k]),0)||1;
+    h+=`<div style="font-size:14px;font-weight:600;margin-top:12px">近 ${Gm.shareWin} 个交易日，谁在主导</div><div class="gshare">${[...GK,'other'].map(k=>`<i style="width:${(Math.max(0,S[k])/tot*100).toFixed(1)}%;background:${GC[k]}"></i>`).join('')}</div><div class="glg">${[...GK,'other'].map(k=>`<span style="--c:${GC[k]}">${GS[k]} ${Math.round(Math.max(0,S[k])*100)}%</span>`).join('')}</div>`;
+    h+=`<div class="muted" style="font-size:12px;margin-top:10px">仿世界黄金协会 GRAM 框架：期金日涨跌对实际利率、美元指数、VIX、纳指、前 5 日涨跌的回归（近 ${Gm.n} 个交易日，五项合计解释 ${Math.round(Gm.r2*100)}% 的日波动）。"动量"只含价格惯性，不含 ETF 与期货资金流；央行购金等归入"其他"。只解释已经发生的涨跌，不预测下一步。</div>`;}
+  return h||'<div class="muted">暂无数据</div>'}
+function crowdTxt(C){if(!C||C.pct==null)return '';return `<br>COMEX 基金持仓：净多头占总持仓 ${C.share}%，近 3 年 ${C.pct}% 分位（${esc(C.level)}，${esc(C.date.slice(5))} 数据）${C.read?' · '+esc(C.read):''}`}
 function renderExtra(v){
   {const A=(v.autoShocks||[]).map(x=>`${esc(x.d.slice(5))} ${esc(x.title)}：${esc(x.note)}。`),w=[whyTxt(v),...A].filter(Boolean).join('<br>'),el=$('why');el.innerHTML=w;el.style.display=w?'':'none';}
   const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),cut=new Date(Date.parse(bjT+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);
@@ -296,7 +321,7 @@ function renderExtra(v){
   $('inv2').innerHTML=`<div style="display:flex;align-items:center"><span style="font-size:17px;font-weight:600;color:var(--ink)">中期决策参考</span><span class="muted" style="font-size:13px;margin-left:8px">库存方向 · 看 1–3 个月</span><span class="lv" style="margin-left:auto;${col}">${esc(lv)}</span></div>
   <div style="font-size:18px;font-weight:600;margin:4px 0 2px">${head}</div>
   ${row('150 日线',m150)}${row('50 日线',m50)}
-  <div class="muted" style="font-size:12px;margin-top:8px">两线都站上 → 可以补库；只站上 150 日线 → 正常备货${S?`<br>历史（${esc(S.src)}）：两线之上上涨 ${S.H[0]}%、平均 +${S.H[1]}%；150 日线下 ${S.L[0]}%、+${S.L[1]}%`:''}${macroTxt(rc,inv.macro)}${v.cb?' · 长期托底：'+esc((v.cb.text.match(/波兰[^，。]*/)||[''])[0]):''}</div>`;
+  <div class="muted" style="font-size:12px;margin-top:8px">两线都站上 → 可以补库；只站上 150 日线 → 正常备货${S?`<br>历史（${esc(S.src)}）：两线之上上涨 ${S.H[0]}%、平均 +${S.H[1]}%；150 日线下 ${S.L[0]}%、+${S.L[1]}%`:''}${macroTxt(rc,inv.macro)}${crowdTxt(v.crowd)}${v.cb?' · 长期托底：'+esc((v.cb.text.match(/波兰[^，。]*/)||[''])[0]):''}</div>`;
 }
 function render(v){
   document.title=v.site.name;
@@ -353,6 +378,8 @@ function render(v){
     <div class="muted" style="margin-top:6px">${esc(pm.note)}</div>`;}
   else $('prem').innerHTML='<div class="muted">暂无数据</div>';
   $('chart').innerHTML=chartSVG(v.history);
+  $('attrib').innerHTML=attribHTML(v);
+  {const Gm=v.attribution&&v.attribution.gram;if(Gm&&Gm.share){const k=[...GK].sort((a,b)=>Gm.share[b]-Gm.share[a])[0];$('sum-attrib').textContent=`国际金价 ${pct(Gm.today.total,1)} · 近期主导：${GS[k]}`}else $('sum-attrib').textContent='—';}
   $('disc').textContent=v.site.disclaimer;
 
   // ---------- 今日结论（先给结论，依据折叠在下面） ----------
