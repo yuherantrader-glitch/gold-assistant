@@ -293,15 +293,17 @@ function whyTxt(v){const Gm=v.attribution&&v.attribution.gram;
     return `国际金价 ${esc(Gm.date.slice(5))} ${t.total>=0?'涨':'跌'} ${Math.abs(t.total).toFixed(1)}%，折合约 ${y(t.total)}/克：${top}，其他（央行购金、资金流等）${y(t.other)}`}
   const A=v.attribution&&v.attribution.usd;if(!A||!A.today)return '';const t=A.today,base=(v.decide&&v.decide.base.price)||v.price.sge,y=x=>`${x>=0?'+':''}${f1(x/100*base)} 元`;
   return `国际金价 ${A.date?esc(A.date.slice(5))+' ':''}${t.total>=0?'涨':'跌'} ${Math.abs(t.total).toFixed(1)}%，折合约 ${y(t.total)}/克：美元${t.dDxy>=0?'走强':'走弱'}贡献 ${y(t.dxy)}，实际利率${t.dReal>=0?'上升':'下降'}贡献 ${y(t.real)}，其他（央行购金、避险等）${y(t.other)}`}
-function attribHTML(v){const Gm=v.attribution&&v.attribution.gram,pm=v.premium,base=(v.decide&&v.decide.base.price)||v.price.sge,y=x=>`${x>=0?'+':''}${f1(x/100*base)} 元`;
+function gramWord(k,x){return k==='usd'?(x<0?'美元走强':'美元走弱'):k==='rate'?(x<0?'实际利率上升':'实际利率下降'):k==='risk'?(x>0?'避险升温':'避险降温'):k==='growth'?(x<0?'美股下跌':'美股上涨'):(x<0?'前几天跌势的惯性':'前几天涨势的惯性')}
+function gramBars(o,y){const ks=[...GK].sort((a,b)=>Math.abs(o[b])-Math.abs(o[a])).concat('other'),mx=Math.max(...ks.map(k=>Math.abs(o[k])),0.05);
+  return ks.map(k=>{const x=o[k],w=Math.min(50,Math.abs(x)/mx*50);return `<div class="gbar"><span class="gn">${GS[k]}</span><span class="gt"><b></b><i style="background:${GC[k]};${x>=0?`left:50%`:`left:${50-w}%`};width:${w}%"></i></span><span class="gv">${y(x)}</span></div>`}).join('')}
+function attribHTML(v){const Gm=v.attribution&&v.attribution.gram,pm=v.premium,base=(v.decide&&v.decide.base.price)||v.price.sge,y=x=>`${x>=0?'+':''}${f1(x/100*base)} 元`,md=s=>esc(String(s||'').slice(5));
   let h='';
-  if(pm&&pm.change){const c=pm.change;h+=`<div style="font-size:14px;font-weight:600">人民币金价 ${esc(pm.date.slice(5))} 较前一日 ${y(c.totalPct)}/克</div><div class="muted" style="font-size:13px;margin:2px 0 10px">= 国际金价 ${y(c.usdGoldPct)} + 人民币汇率 ${y(c.fxPct)} + 国内升贴水 ${y(c.premiumPct)}（午盘基准价口径，算术拆分）</div>`;}
-  if(Gm&&Gm.today){const t=Gm.today,mx=Math.max(...[...GK,'other'].map(k=>Math.abs(t[k])),0.05);
-    const bar=k=>{const x=t[k],w=Math.min(50,Math.abs(x)/mx*50);return `<div class="gbar"><span class="gn">${GS[k]}</span><span class="gt"><b></b><i style="background:${GC[k]};${x>=0?`left:50%`:`left:${50-w}%`};width:${w}%"></i></span><span class="gv">${y(x)}</span></div>`};
-    h+=`<div style="font-size:14px;font-weight:600">国际金价 ${esc(Gm.date.slice(5))}（美东）${pct(t.total)}，拆成五类驱动</div><div class="muted" style="font-size:12px;margin-bottom:2px">单位：元/克（按现价折算）</div>${[...GK,'other'].map(bar).join('')}`;
-    const S=Gm.share,tot=[...GK,'other'].reduce((a,k)=>a+Math.max(0,S[k]),0)||1;
-    h+=`<div style="font-size:14px;font-weight:600;margin-top:12px">近 ${Gm.shareWin} 个交易日，谁在主导</div><div class="gshare">${[...GK,'other'].map(k=>`<i style="width:${(Math.max(0,S[k])/tot*100).toFixed(1)}%;background:${GC[k]}"></i>`).join('')}</div><div class="glg">${[...GK,'other'].map(k=>`<span style="--c:${GC[k]}">${GS[k]} ${Math.round(Math.max(0,S[k])*100)}%</span>`).join('')}</div>`;
-    h+=`<div class="muted" style="font-size:12px;margin-top:10px">仿世界黄金协会 GRAM 框架：期金日涨跌对实际利率、美元指数、VIX、纳指、前 5 日涨跌的回归（近 ${Gm.n} 个交易日，五项合计解释 ${Math.round(Gm.r2*100)}% 的日波动）。"动量"只含价格惯性，不含 ETF 与期货资金流；央行购金等归入"其他"。只解释已经发生的涨跌，不预测下一步。</div>`;}
+  if(Gm&&Gm.today){const t=Gm.today;
+    h+=`<div style="font-size:14px;font-weight:600">国际金价 ${pct(t.total)}，约 ${y(t.total)}/克</div><div class="muted" style="font-size:12px;margin-bottom:2px">美盘 ${md(t.from)} 收盘 → ${md(Gm.date)} 收盘 · 单位：元/克（按现价折算）</div>${gramBars(t,y)}`;
+    if(Gm.m20){const m=Gm.m20;h+=`<div style="font-size:14px;font-weight:600;margin-top:14px">近 20 个交易日累计：国际金价 ${pct(m.total)}，约 ${y(m.total)}/克</div><div class="muted" style="font-size:12px;margin-bottom:2px">美盘 ${md(m.from)} 收盘 → ${md(m.to)} 收盘，每天的拆分相加</div>${gramBars(m,y)}`;}
+  }
+  if(pm&&pm.change){const c=pm.change;h+=`<div style="font-size:14px;font-weight:600;margin-top:14px">人民币金价 ${y(c.totalPct)}/克</div><div class="muted" style="font-size:12px">上金所 ${md(c.date)} 午盘 → ${md(pm.date)} 午盘（与上面的美盘时段不同，方向可能不一致）</div><div style="font-size:13px;margin:2px 0 4px">= 国际金价 ${y(c.usdGoldPct)} + 人民币汇率 ${y(c.fxPct)} + 国内升贴水 ${y(c.premiumPct)}</div>`;}
+  if(Gm)h+=`<div class="muted" style="font-size:12px;margin-top:10px">仿世界黄金协会 GRAM 框架：期金日涨跌对实际利率、美元指数、VIX、纳指、前 5 日涨跌的回归（近 ${Gm.n} 个交易日，五项合计解释 ${Math.round(Gm.r2*100)}% 的日波动）。"动量"只含价格惯性，不含 ETF 与期货资金流；央行购金等归入"其他"。只解释已经发生的涨跌，不预测下一步。</div>`;
   return h||'<div class="muted">暂无数据</div>'}
 function crowdTxt(C){if(!C||C.pct==null)return '';return `<br>COMEX 基金持仓：净多头占总持仓 ${C.share}%，近 3 年 ${C.pct}% 分位（${esc(C.level)}，${esc(C.date.slice(5))} 数据）${C.read?' · '+esc(C.read):''}`}
 function renderExtra(v){
@@ -379,7 +381,7 @@ function render(v){
   else $('prem').innerHTML='<div class="muted">暂无数据</div>';
   $('chart').innerHTML=chartSVG(v.history);
   $('attrib').innerHTML=attribHTML(v);
-  {const Gm=v.attribution&&v.attribution.gram;if(Gm&&Gm.share){const k=[...GK].sort((a,b)=>Gm.share[b]-Gm.share[a])[0];$('sum-attrib').textContent=`国际金价 ${pct(Gm.today.total,1)} · 近期主导：${GS[k]}`}else $('sum-attrib').textContent='—';}
+  {const Gm=v.attribution&&v.attribution.gram;if(Gm&&Gm.today){const t=Gm.today,k=[...GK].sort((a,b)=>Math.abs(t[b])-Math.abs(t[a]))[0];$('sum-attrib').textContent=`国际金价 ${pct(t.total,1)} · 驱动里${gramWord(k,t[k])}影响最大`}else $('sum-attrib').textContent='—';}
   $('disc').textContent=v.site.disclaimer;
 
   // ---------- 今日结论（先给结论，依据折叠在下面） ----------
