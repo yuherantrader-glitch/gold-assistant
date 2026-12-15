@@ -200,6 +200,33 @@
     return { betaReal: b[1], betaDxy: b[2], today: { real: b[1] * t.dReal, dxy: b[2] * t.dDxy, other: t.g1 - b[0] - b[1] * t.dReal - b[2] * t.dDxy, total: t.g1, dReal: t.dReal, dDxy: t.dDxy } };
   }
 
+  // 最小二乘（带常数项）：X 为 [[x1..xk]]，返回 [b0, b1..bk]
+  function ols(X, y) {
+    const k = X[0].length + 1, A = Array.from({ length: k }, () => Array(k + 1).fill(0));
+    for (let i = 0; i < X.length; i++) { const x = [1, ...X[i]]; for (let a = 0; a < k; a++) { A[a][k] += x[a] * y[i]; for (let b = 0; b < k; b++) A[a][b] += x[a] * x[b]; } }
+    for (let c = 0; c < k; c++) { let p = c; for (let r = c + 1; r < k; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; if (Math.abs(A[c][c]) < 1e-12) return null; for (let r = 0; r < k; r++) { if (r === c) continue; const f = A[r][c] / A[c][c]; for (let cc = c; cc <= k; cc++) A[r][cc] -= f * A[c][cc]; } }
+    return A.map((row, i) => row[k] / row[i]);
+  }
+  // 仿世界黄金协会 GRAM 的日度归因：美元金价日涨跌（%）对四类驱动的滚动回归
+  // 机会成本·利率 = 10 年实际利率变化（bp）；机会成本·汇率 = 美元指数（%）；风险 = VIX（%）；经济扩张 = 纳指（%）；动量 = 前 5 日金价涨跌（%）
+  // 解释已经发生的涨跌，不预测；系数用最近 win 个交易日估计
+  const GRAM_KEYS = ['rate', 'usd', 'risk', 'growth', 'mom'];
+  const GRAM_NAME = { rate: '机会成本·利率', usd: '机会成本·美元', risk: '风险与不确定性', growth: '经济扩张', mom: '动量', other: '其他（央行购金、资金流等）' };
+  function gramAttribution(rows, win = 500, shareWin = 60) { // rows: [{d, g, rate, usd, risk, growth, mom}]，按日期升序
+    const R = rows.slice(-win).filter(r => [r.g, ...GRAM_KEYS.map(k => r[k])].every(Number.isFinite)); if (R.length < 250) return null;
+    const b = ols(R.map(r => GRAM_KEYS.map(k => r[k])), R.map(r => r.g)); if (!b) return null;
+    const con = r => { const o = {}; GRAM_KEYS.forEach((k, j) => o[k] = b[j + 1] * r[k]); o.other = r.g - b[0] - GRAM_KEYS.reduce((s, k) => s + o[k], 0); return o; };
+    const S = R.slice(-shareWin), my = S.reduce((s, r) => s + r.g, 0) / S.length, vy = S.reduce((s, r) => s + (r.g - my) ** 2, 0);
+    const share = {}; for (const k of [...GRAM_KEYS, 'other']) { const c = S.map(con), mc = c.reduce((s, x) => s + x[k], 0) / c.length; share[k] = vy ? c.reduce((s, x, i) => s + (x[k] - mc) * (S[i].g - my), 0) / vy : 0; }
+    const yhat = R.map(r => b[0] + GRAM_KEYS.reduce((s, k, j) => s + b[j + 1] * r[k], 0)), mA = R.reduce((s, r) => s + r.g, 0) / R.length;
+    const r2 = 1 - R.reduce((s, r, i) => s + (r.g - yhat[i]) ** 2, 0) / R.reduce((s, r) => s + (r.g - mA) ** 2, 0);
+    const sum = arr => { const o = { total: 0 }; for (const k of [...GRAM_KEYS, 'other']) o[k] = 0; arr.forEach(r => { const c = con(r); o.total += r.g; for (const k in c) o[k] += c[k]; }); return o; };
+    const t = R[R.length - 1];
+    return { date: t.d, beta: Object.fromEntries(GRAM_KEYS.map((k, j) => [k, b[j + 1]])), r2, n: R.length, shareWin: S.length, share,
+      today: { ...con(t), total: t.g, raw: Object.fromEntries(GRAM_KEYS.map(k => [k, t[k]])) },
+      week: { from: R[Math.max(0, R.length - 5)].d, to: t.d, ...sum(R.slice(-5)) }, names: GRAM_NAME };
+  }
+
   // ---------- 事件日历（北京时间与上金所反应日） ----------
   // 北京交易日列表 tradingDays（升序 'YYYY-MM-DD'），从 fromDate 起
   function events(fromDate, tradingDays, fomc, extra) {
@@ -248,5 +275,5 @@
     return { head, buy, sell, lines };
   }
 
-  return { P, STATS, sma, ema, round, volSigma, band, steps, STEP_NAMES, expectationScore, alignLag, entrySignal, execution, inventory, fedwatch, rateAlerts, cnyAttribution, usdAttribution, events, sentiment, conclusion };
+  return { P, STATS, sma, ema, round, volSigma, band, steps, STEP_NAMES, expectationScore, alignLag, entrySignal, execution, inventory, fedwatch, rateAlerts, cnyAttribution, usdAttribution, ols, gramAttribution, GRAM_NAME, events, sentiment, conclusion };
 });
