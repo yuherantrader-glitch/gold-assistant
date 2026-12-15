@@ -223,7 +223,8 @@
     const sum = arr => { const o = { total: 0 }; for (const k of [...GRAM_KEYS, 'other']) o[k] = 0; arr.forEach(r => { const c = con(r); o.total += r.g; for (const k in c) o[k] += c[k]; }); return o; };
     const t = R[R.length - 1];
     return { date: t.d, beta: Object.fromEntries(GRAM_KEYS.map((k, j) => [k, b[j + 1]])), r2, n: R.length, shareWin: S.length, share,
-      today: { ...con(t), total: t.g, raw: Object.fromEntries(GRAM_KEYS.map(k => [k, t[k]])) },
+      today: { ...con(t), total: t.g, from: R[R.length - 2].d, raw: Object.fromEntries(GRAM_KEYS.map(k => [k, t[k]])) },
+      m20: { from: R[Math.max(0, R.length - 21)].d, to: t.d, ...sum(R.slice(-20)) },
       week: { from: R[Math.max(0, R.length - 5)].d, to: t.d, ...sum(R.slice(-5)) }, names: GRAM_NAME };
   }
 
