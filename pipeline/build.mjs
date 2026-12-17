@@ -490,6 +490,13 @@ async function main() {
   if (live) est = { ...(est || {}), price: live.price, time: live.time, src: 'sge', hhmm: live.hhmm };
   else if (est) est.src = 'est';
 
+  // 涨跌参照"最近一次收盘"：日盘期间及凌晨休市（02:30–20:00，日线未更新当天）用当天夜盘 02:30 收盘；其余用日线收盘
+  let ref = { price: last.c, kind: '收盘', d: last.d };
+  if (sgeLive && sgeLive.series && sgeLive.date > last.d && sgeLive.hhmm >= '02:30' && sgeLive.hhmm < '20:00') {
+    const nc = sgeLive.series.find(([t]) => t === '02:30');
+    if (nc && nc[1] > 0) ref = { price: nc[1], kind: '夜盘收盘', d: sgeLive.date, prev: last.c, prevD: last.d };
+  }
+
   // 跳空异动：上金所收盘后国际金价 / 汇率大幅变动，盘中估算偏离收盘超过 1.5 个日波动时，价位改按估算价重算
   let gap = null, act = action, bd5 = b5, bd20 = b20;
   if (est && Number.isFinite(est.price) && est.time > Date.parse(last.d + 'T07:30:00Z')) {
@@ -608,7 +615,7 @@ async function main() {
     asof: { generated: new Date().toISOString(), generatedBJ: bjTime.format(new Date()), sgeDate: last.d, usDate: nomLast?.d, errors },
     site: CFG.site,
     paywall: { enabled: CFG.paywall.enabled, provider: CFG.paywall.provider, endpoint: CFG.paywall.endpoint, plans: CFG.paywall.plans, freeSections: CFG.paywall.freeSections },
-    price: { sge: last.c, prev: prev.c, chgPct: (last.c / prev.c - 1) * 100, high: last.h, low: last.l, ma50: ma50[n - 1], gapPct: (last.c / ma50[n - 1] - 1) * 100, sigma: sig, est },
+    price: { sge: last.c, ref, prev: prev.c, chgPct: (last.c / prev.c - 1) * 100, high: last.h, low: last.l, ma50: ma50[n - 1], gapPct: (last.c / ma50[n - 1] - 1) * 100, sigma: sig, est },
     action: act, actionClose: gap ? action : null, gap,
     band: { d5: bd5, d20: bd20, cover: G.STATS.bandCover, center: gap ? 'est' : 'close' },
     shocks, autoShocks, cb: CFG.cb || null, decide,
