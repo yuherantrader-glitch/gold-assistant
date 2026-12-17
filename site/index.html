@@ -325,12 +325,16 @@ function renderExtra(v){
   ${row('150 日线',m150)}
   <div class="muted" style="font-size:12px;margin-top:8px">${inv.above150?'站在 150 日线上方 → 可以补库；跌破 → 改回按单采购':'站上 150 日线之前一律按单采购，中途反弹不作加库存信号'}${S?`<br>历史（${esc(S.src)}）：150 日线上方上涨 ${S.H[0]}%、平均 +${S.H[1]}%；下方 ${S.L[0]}%、+${S.L[1]}%`:''}${macroTxt(rc,inv.macro)}${v.cb?' · 长期托底：'+esc((v.cb.text.match(/波兰[^，。]*/)||[''])[0]):''}</div>`;
 }
+function refLabel(R){const D=x=>new Date(x+'T00:00:00Z'),S=x=>x.toISOString().slice(0,10),today=S(new Date(Date.now()+8*3600e3)),yd=S(new Date(D(today)-864e5));let d=R.d,t='15:30',k='收盘';
+  if(R.kind==='夜盘收盘'){let x=D(R.d);do{x=new Date(x-864e5)}while([0,6].includes(x.getUTCDay()));d=S(new Date(+x+864e5));t='02:30';k='夜盘收盘';}
+  const w=d===today?(t==='02:30'?'今早':'今天'):d===yd?(t==='02:30'?'昨天凌晨':'昨天'):'周'+'日一二三四五六'[D(d).getUTCDay()]+(t==='02:30'?'凌晨':'');
+  return `${w} ${t} ${k}`;}
 function render(v){
   document.title=v.site.name;
   $('asof').textContent=`收盘 ${v.asof.sgeDate} · 更新 ${v.asof.generatedBJ}`;
   const E=v.price.est,closeT=Date.parse(v.asof.sgeDate+'T07:30:00Z'),fresh=E&&E.time>closeT,c=$('chg'),hm=t=>new Date(t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'});
-  if(fresh){const R=v.price.ref||{price:v.price.sge,kind:'收盘',d:v.asof.sgeDate},d=E.price-R.price;$('px').textContent=f1(E.price);$('pxu').textContent=E.src==='sge'?`元/克 · 上金所 Au99.99 ${E.hhmm||hm(E.time)}`:`元/克 · 估算 ${hm(E.time)}`;c.textContent=`${d>=0?'+':''}${f1(d)} 元`;c.className='chg '+(d>=0?'up':'dn');
-    $('est').textContent=(R.kind==='夜盘收盘'?`较夜盘收盘 ${f1(R.price)}`:`较 ${R.d.slice(5)} 收盘 ${f1(R.price)}`)+(E.src==='sge'?'':` · 估算=国际金价×汇率+升贴水${E.premium!=null?` ${E.premium>=0?'+':''}${f1(E.premium)}`:''}${E.premSrc?`（按${esc(E.premSrc)}对齐）`:''}`);}
+  if(fresh){const R=v.price.ref||{price:v.price.sge,kind:'收盘',d:v.asof.sgeDate},d=(Math.round(E.price*10)-Math.round(R.price*10))/10;$('px').textContent=f1(E.price);$('pxu').textContent=E.src==='sge'?`元/克 · 上金所 Au99.99 ${E.hhmm||hm(E.time)}`:`元/克 · 估算 ${hm(E.time)}`;c.textContent=`${d>=0?'+':''}${f1(d)} 元`;c.className='chg '+(d>=0?'up':'dn');
+    $('est').textContent=`= ${f1(E.price)} − ${f1(R.price)}（${refLabel(R)}）`+(E.src==='sge'?'':` · 估算=国际金价×汇率+升贴水${E.premium!=null?` ${E.premium>=0?'+':''}${f1(E.premium)}`:''}${E.premSrc?`（按${esc(E.premSrc)}对齐）`:''}`);}
   else{$('px').textContent=f1(v.price.sge);$('pxu').textContent='元/克 · 上金所 Au99.99 收盘';c.textContent=pct(v.price.chgPct);c.className='chg '+(v.price.chgPct>=0?'up':'dn');$('est').textContent='';}
   Decide.init(v);renderExtra(v);
   if(v.asof.errors&&v.asof.errors.length){const e=$('err');e.style.display='block';e.textContent='部分数据未更新：'+v.asof.errors.slice(0,3).join('；')}
