@@ -468,6 +468,12 @@ async function main() {
         history: ser.slice(-130).map(s => ({ d: s.d, v: Math.round(s.prem * 100) / 100 })),
         note: '国际价按期金扣除持有成本（3 个月美债利率 × 主力合约到期天数）换算为现货；与午盘基准价取同一时刻（北京约 14:15）。估算值，未作回测。',
       };
+      // 上金所的午盘基准价常晚一天公布：日线已有更新的交易日时，涨跌拆分改用两天 15:30 收盘价，国际价取同一时刻
+      if (last.d > L.d) {
+        const at = r => { const T = Date.parse(r.d + 'T07:30:00Z') / 1000; const g = priceAt(gcH, T), x = priceAt(fxH, T); return g && x ? { c: r.c, spot: g / (1 + rateFor(r.d) * carryDays(r.d) / 360), fx: x } : null; };
+        const a0 = at(prev), a1 = at(last);
+        if (a0 && a1) { const t2 = Math.log(a1.c / a0.c) * 100, g2 = Math.log(a1.spot / a0.spot) * 100, f2 = Math.log(a1.fx / a0.fx) * 100; premium.change = { date: prev.d, to: last.d, basis: '收盘', totalPct: t2, usdGoldPct: g2, fxPct: f2, premiumPct: t2 - g2 - f2 }; }
+      }
     }
   }
 
