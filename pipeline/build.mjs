@@ -269,7 +269,9 @@ async function yahoo(sym, range = '3y') {
   // 去掉当天未收盘的那根（美东日期等于"现在"的美东日期且市场仍在交易时）
   const today = nyDate.format(new Date()); const last = rows[rows.length - 1];
   const live = { price: r.meta.regularMarketPrice, time: r.meta.regularMarketTime * 1000 };
-  const done = rows.filter(x => x.d < today || (x.d === today && Date.now() / 1000 - r.meta.regularMarketTime > 3600 * 3));
+  // 美东 17:00 后当天日线已收完（期金、美元指数 18:00 又开夜盘，不能只看最近成交时间）；加密货币 24 小时交易除外
+  const nyH = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
+  const done = rows.filter(x => x.d < today || (x.d === today && ((nyH >= 17 && !/-USD$/.test(sym)) || Date.now() / 1000 - r.meta.regularMarketTime > 3600 * 3)));
   return { rows: done, all: rows, live, lastBar: last };
 }
 
