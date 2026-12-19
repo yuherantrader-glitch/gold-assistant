@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-19T01:15:44.400Z",
-  "generatedBJ": "12/19 09:15",
+  "generated": "2026-12-19T01:30:48.676Z",
+  "generatedBJ": "12/19 09:30",
   "sgeDate": "2026-12-18",
   "usDate": "2026-12-18",
   "errors": []
@@ -66,7 +66,7 @@
    "fxLive": 6.7025,
    "time": 1797791397000,
    "src": "sge",
-   "hhmm": "09:13"
+   "hhmm": "09:28"
   }
  },
  "action": {
@@ -243,7 +243,7 @@
    "raw": false,
    "valid": true,
    "usDate": "2026-12-18",
-   "pct": 49,
+   "pct": 51,
    "reasons": [
     "动量：金价前一天下跌",
     "经济扩张：美股上涨",
