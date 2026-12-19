@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-19T10:15:42.924Z",
-  "generatedBJ": "12/19 18:15",
+  "generated": "2026-12-19T10:30:50.736Z",
+  "generatedBJ": "12/19 18:30",
   "sgeDate": "2026-12-18",
   "usDate": "2026-12-18",
   "errors": []
@@ -240,7 +240,7 @@
    "raw": false,
    "valid": true,
    "usDate": "2026-12-18",
-   "pct": 23,
+   "pct": 22,
    "reasons": [
     "动量：金价前一天下跌",
     "经济扩张：美股上涨"
