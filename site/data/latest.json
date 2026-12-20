@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-20T16:45:41.893Z",
-  "generatedBJ": "12/21 00:45",
+  "generated": "2026-12-20T17:01:03.524Z",
+  "generatedBJ": "12/21 01:01",
   "sgeDate": "2026-12-18",
   "usDate": "2026-12-18",
   "errors": []
@@ -57,9 +57,9 @@
   "gapPct": -4.874209874739044,
   "sigma": 0.27001598838125407,
   "est": {
-   "price": 791.3527734437992,
-   "premium": 5.363437768342692,
-   "premSrc": "上金所 12-19 00:43 成交",
+   "price": 790.8242375510358,
+   "premium": 4.834901875579362,
+   "premSrc": "上金所 12-19 00:59 成交",
    "gcLive": 3677.9,
    "fxLive": 6.7025,
    "time": 1797783724000,
@@ -115,7 +115,7 @@
  },
  "decide": {
   "base": {
-   "price": 791.3527734437992,
+   "price": 790.8242375510358,
    "src": "est",
    "time": 1797783724000
   },
@@ -141,64 +141,64 @@
     "levels": [
      {
       "p": 789,
-      "prob": 67,
-      "gain": -0.5
+      "prob": 72,
+      "gain": -0.6
      },
      {
       "p": 787,
-      "prob": 49,
-      "gain": -0.2
+      "prob": 53,
+      "gain": -0.3
      },
      {
-      "p": 784,
-      "prob": 31,
-      "gain": -0.1
+      "p": 783,
+      "prob": 29,
+      "gain": -0.2
      }
     ],
     "best": null,
     "rec": "now",
-    "waitCost": null
+    "waitCost": 0.6
    },
    "2": {
     "levels": [
      {
-      "p": 787,
-      "prob": 70,
+      "p": 786,
+      "prob": 68,
       "gain": -0.4
      },
      {
       "p": 782,
-      "prob": 48,
+      "prob": 51,
       "gain": -0.2
      },
      {
       "p": 777,
-      "prob": 29,
+      "prob": 30,
       "gain": -0.4
      }
     ],
     "best": null,
     "rec": "now",
-    "waitCost": 0.7
+    "waitCost": 0.6
    }
   },
   "sell": {
    "1": {
     "levels": [
      {
-      "p": 794,
-      "prob": 69,
+      "p": 793,
+      "prob": 74,
       "gain": 0
      },
      {
       "p": 796,
-      "prob": 51,
-      "gain": 0.1
+      "prob": 48,
+      "gain": 0.2
      },
      {
       "p": 799,
-      "prob": 30,
-      "gain": 0.2
+      "prob": 28,
+      "gain": 0.3
      }
     ],
     "best": null,
@@ -209,17 +209,17 @@
     "levels": [
      {
       "p": 796,
-      "prob": 72,
+      "prob": 69,
       "gain": 0.1
      },
      {
       "p": 800,
-      "prob": 52,
-      "gain": 0.4
+      "prob": 49,
+      "gain": 0.2
      },
      {
       "p": 805,
-      "prob": 32,
+      "prob": 29,
       "gain": 0.4
      }
     ],
