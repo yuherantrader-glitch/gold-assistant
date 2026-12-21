@@ -527,7 +527,9 @@ async function main() {
   const SG = sigSeries(sge, gvz), M50 = ma50;
   let TM = touchModel(sge, SG, 5, i => M50[i] != null && (sge[i].c > M50[i]) === trendUp), tmNote = (trendUp ? '50 日线上方' : '50 日线下方') + '的日子，近 5 年';
   if (TM[1].n < 200) { TM = touchModel(sge, SG, 3); tmNote = '近 3 年全部日子'; }
-  const sig1 = SG[n - 1] || sigD; // 一天波动（比例）
+  // 宽幅日（当天振幅 ≥ 近 20 日平均 2 倍）次日波动放大 1.15 倍（期金 2008–26、上金所 2020–26 回测，见《价位对账长样本回测》）
+  const wideDay = n > 21 && (last.h - last.l) >= 2 * sge.slice(n - 21, n - 1).reduce((s, x) => s + (x.h - x.l), 0) / 20;
+  const sig1 = (SG[n - 1] || sigD) * (wideDay ? 1.15 : 1); // 一天波动（比例）
   // 偏涨日：上金所第 i 天收盘后、下一交易日开盘前的美盘信号（美东日期 ≤ 当天的最后一个）
   const OS = oppSeries({ gc: y10gc, tip: y10tip, nq: y10nq, btc: y10btc, vix: y10vix, dx: y10dx }); let opp = null;
   // 流动性与突发：用已抓取的市场数据自动识别最近两个美国交易日（阈值与说明来自《短期因子检验》）
@@ -566,7 +568,7 @@ async function main() {
     }
   }
   const crowd = crowding(cftc, OS);
-  const decide = { base: { price: baseP, src: useEst ? est.src : 'close', time: useEst ? est.time : null }, trendUp, opts: [], buy: {}, sell: {},
+  const decide = { wideDay, base: { price: baseP, src: useEst ? est.src : 'close', time: useEst ? est.time : null }, trendUp, opts: [], buy: {}, sell: {},
     sigma1: sig1, gvz: gvz && gvz.rows.length ? gvz.rows[gvz.rows.length - 1].c : null, calib: { from: TM.from, n: TM[1].n, note: tmNote }, opp };
   for (const [h, lb] of [[1, '今天'], [2, '2 天']]) {
     const dl = tdays[h - 1]; const mins = tradingMinutes(Date.now(), dl, isTD), tau = Math.max(0.05, mins / 660);
