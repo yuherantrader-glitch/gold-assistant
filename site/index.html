@@ -264,7 +264,7 @@ const Decide={v:null,side:null,h:null,
     if(O&&O.on)ban=`<div class="oppb"><b>今天易冲高</b>${O.reasons.length?' · '+O.reasons.join('、'):''}<div>${buy?`这类日子压价等回落更难成交（2022 年以来国际金价同类日子 ${oo.buyHalf}% 能跌到，平时 ${oo.buyHalfBase}%），能现价补就现价补`:`两天内盘中容易冲高（2022 年以来国际金价同类日子 ${oo.sellHalf}% 能涨过半个波动，平时 ${oo.sellHalfBase}%），要卖的单可以挂高几元；不代表会持续上涨`}</div></div>`;
     $('dOut').innerHTML=ban+`<div class="dbig">${big}</div><div class="muted" style="font-size:13px;margin:2px 0 10px">${sub}</div>`
       +(L.length?`<div class="muted" style="font-size:12px;margin-bottom:4px">到${dl}能${buy?'跌到':'涨到'}这个价的概率</div>${rows}`:'<div class="muted">离收盘太近，挂单基本没有成交机会</div>')
-      +`<div class="muted" style="font-size:11px;margin-top:8px">${O&&!O.on?`今日信号：普通（冲高评分 ${O.pct} 分位）· `:''}现价 ${f1(base)}${src}${o.mult>1.05?` · 含议息波动×${o.mult.toFixed(1)}`:''} · 没成交到期按市价 · 不含点差手续费</div>`;},
+      +`<div class="muted" style="font-size:11px;margin-top:8px">${O&&!O.on?`今日信号：普通（冲高评分 ${O.pct} 分位）· `:''}现价 ${f1(base)}${src}${o.mult>1.05?` · 含议息波动×${o.mult.toFixed(1)}`:''} ${this.v.decide&&this.v.decide.wideDay?' · 上一交易日大波动，价位已放宽 15%':''} · 没成交到期按市价 · 不含点差手续费</div>`;},
   track(){const T=this.v.decide.track,el=$('trk');if(!T){el.style.display='none';return}
     const chips=(r,live)=>{const s=r.sell.map(([p,q])=>{const ok=r.hi!=null&&r.hi>=p;return `<span class="${ok?'ok':'no'}">卖 ${p}（${q}%）${ok?'✓':live?'…':'✗'}</span>`}),bb=r.buy.map(([p,q])=>{const ok=r.lo!=null&&r.lo<=p;return `<span class="${ok?'ok':'no'}">买 ${p}（${q}%）${ok?'✓':live?'…':'✗'}</span>`});return `<div class="trow">${s.concat(bb).join('')}</div>`};
     const hitN=r=>r.sell.filter(([p])=>r.hi!=null&&r.hi>=p).length+r.buy.filter(([p])=>r.lo!=null&&r.lo<=p).length;
@@ -272,9 +272,11 @@ const Decide={v:null,side:null,h:null,
     if(T.last){const L=T.last,n=L.sell.length+L.buy.length;
       h+=`<div style="font-size:14px;margin-top:10px">${L.d.slice(5)} 提示的 ${n} 个价位，摸到 <b>${hitN(L)}</b> 个</div><div class="muted" style="font-size:12px;margin:2px 0 4px">记录后（${esc(L.at)}）到收盘：最高 ${f1(L.hi)} · 最低 ${f1(L.lo)}，走了 ${f1(L.hi-L.lo)} 元</div>`+chips(L,false);}
     const D=T.days||0;
-    if(D>=10&&T.tiers&&T.tiers.length){h+=`<div style="font-size:13px;margin-top:12px">近 ${D} 个交易日，标的概率准不准：</div>`;
-      h+=T.tiers.map(t=>{const a=Math.round(t.hit/t.n*100),d=a-t.exp,tag=Math.abs(d)<=10?['准','ok']:d<0?['偏乐观','no']:['偏保守','ok'];
-        return `<div style="display:flex;font-size:13px;margin-top:4px"><span>标${t.k}的价位</span><span class="muted" style="margin-left:auto">${t.n} 个里摸到 ${t.hit} 个（${Math.round(a/10)} 成）</span><span class="trow" style="margin:0 0 0 8px"><span class="${tag[1]}">${tag[0]}</span></span></div>`}).join('');
+    if(D>=10&&T.tiers&&T.tiers.length){const HB={'约 7 成':'66–79%','约 5 成':'48–54%','约 3 成':'23–33%'};
+      h+=`<div style="font-size:13px;margin-top:12px">标的概率准不准：</div><div class="muted" style="font-size:11px;margin-top:2px">18 年回测 = 期金 2008 年以来日线逐日重算（含 2011–16 震荡回调期）</div>`;
+      h+=T.tiers.map(t=>{const a=Math.round(t.hit/t.n*100),p=t.exp/100,e=1.96*Math.sqrt(p*(1-p)/t.n),lo=Math.max(0,Math.round((p-e)*100)),hi=Math.min(100,Math.round((p+e)*100)),out=a<lo||a>hi,tag=!out?['正常波动内','ok']:t.n<40?['待观察','no']:a<lo?['偏乐观','no']:['偏保守','ok'];
+        return `<div style="display:flex;align-items:center;font-size:13px;margin-top:6px"><span>标${t.k}</span><span class="muted" style="margin-left:auto;text-align:right;line-height:1.4">18 年回测 ${HB[t.k]||'—'}<br>近 ${D} 天 ${t.hit}/${t.n}（${a}%）· 正常 ${lo}–${hi}%</span><span class="trow" style="margin:0 0 0 8px"><span class="${tag[1]}">${tag[0]}</span></span></div>`}).join('');
+      h+=`<div class="muted" style="font-size:11px;margin-top:6px">"正常"是按标的概率、在这么多个价位里随机会出现的范围（95%）。超出范围且满 40 个价位才判断偏乐观 / 偏保守。</div>`;
     }else if(T.last||T.today)h+=`<div class="muted" style="font-size:12px;margin-top:10px">单独一天受当天波动大小影响很大，不能说明准不准。满 10 个交易日后，这里按"标 7 成 / 5 成 / 3 成的价位实际摸到几成"给出结论（目前 ${D} 天）。</div>`;
     if(T.today)h+=`<div class="muted" style="font-size:12px;margin-top:12px">今天 ${esc(T.today.at)} 记下的价位（到收盘）· 目前最高 ${T.today.hi!=null?f1(T.today.hi):'—'} · 最低 ${T.today.lo!=null?f1(T.today.lo):'—'}</div>`+chips(T.today,true);
     if(!T.today&&!T.last)h+='<div class="muted" style="font-size:13px;margin-top:6px">每个交易日开盘后记下当天价位，收盘后自动核对，结果在这里公开。</div>';
