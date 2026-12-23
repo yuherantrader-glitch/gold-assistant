@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-23T08:45:37.056Z",
-  "generatedBJ": "12/23 16:45",
+  "generated": "2026-12-23T09:01:01.728Z",
+  "generatedBJ": "12/23 17:01",
   "sgeDate": "2026-12-23",
   "usDate": "2026-12-22",
   "errors": []
@@ -57,12 +57,12 @@
   "gapPct": -5.7756166982922625,
   "sigma": 0.2558209280329705,
   "est": {
-   "price": 778.7922753689395,
+   "price": 779.6474140585028,
    "premium": 5.319330658895296,
    "premSrc": "上金所 12-23 收盘",
-   "gcLive": 3618,
+   "gcLive": 3622,
    "fxLive": 6.7037,
-   "time": 1798015521000,
+   "time": 1798016427000,
    "src": "est"
   }
  },
@@ -116,9 +116,9 @@
  "decide": {
   "wideDay": false,
   "base": {
-   "price": 778.7922753689395,
+   "price": 779.6474140585028,
    "src": "est",
-   "time": 1798015521000
+   "time": 1798016427000
   },
   "trendUp": false,
   "opts": [
@@ -142,45 +142,45 @@
     "levels": [
      {
       "p": 776,
-      "prob": 71,
-      "gain": -0.8
+      "prob": 66,
+      "gain": -0.7
      },
      {
-      "p": 772,
+      "p": 773,
       "prob": 48,
       "gain": -0.3
      },
      {
-      "p": 768,
-      "prob": 31,
+      "p": 769,
+      "prob": 32,
       "gain": -0.2
      }
     ],
     "best": null,
     "rec": "now",
-    "waitCost": 0.8
+    "waitCost": 0.7
    },
    "2": {
     "levels": [
      {
-      "p": 774,
-      "prob": 71,
+      "p": 775,
+      "prob": 72,
       "gain": -0.5
      },
      {
       "p": 769,
-      "prob": 52,
-      "gain": -0.1
+      "prob": 48,
+      "gain": -0.2
      },
      {
-      "p": 763,
-      "prob": 29,
+      "p": 764,
+      "prob": 30,
       "gain": -0.3
      }
     ],
     "best": null,
     "rec": "now",
-    "waitCost": 0.7
+    "waitCost": 0.5
    }
   },
   "sell": {
@@ -188,16 +188,16 @@
     "levels": [
      {
       "p": 783,
-      "prob": 66,
+      "prob": 73,
       "gain": 0
      },
      {
-      "p": 786,
-      "prob": 49,
-      "gain": 0.1
+      "p": 787,
+      "prob": 48,
+      "gain": 0.2
      },
      {
-      "p": 790,
+      "p": 791,
       "prob": 30,
       "gain": 0.3
      }
@@ -209,18 +209,18 @@
    "2": {
     "levels": [
      {
-      "p": 784,
+      "p": 785,
       "prob": 71,
       "gain": 0.1
      },
      {
-      "p": 789,
-      "prob": 49,
-      "gain": 0.2
+      "p": 790,
+      "prob": 48,
+      "gain": 0.1
      },
      {
       "p": 795,
-      "prob": 28,
+      "prob": 31,
       "gain": 0.3
      }
     ],
@@ -241,7 +241,7 @@
    "raw": false,
    "valid": true,
    "usDate": "2026-12-22",
-   "pct": 42,
+   "pct": 43,
    "reasons": [
     "动量：金价前一天下跌"
    ],
