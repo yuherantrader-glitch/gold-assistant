@@ -141,9 +141,9 @@ details.card>.body{padding:0 14px 12px}
   <div id="bands"></div>
 </div></details>
 
-<details class="card" data-sec="events"><summary><span class="t">议息与事件</span><span class="s" id="sum-events"></span></summary><div class="body">
-  <div id="events"></div>
-  <details><summary>美联储会议定价（FedWatch 口径） ›</summary><div id="fed" style="margin-top:8px"></div></details>
+<details class="card" data-sec="events"><summary><span class="t">议息与数据</span><span class="s" id="sum-events"></span></summary><div class="body">
+  <div id="fed"></div>
+  <div id="events" style="margin-top:12px"></div>
 </div></details>
 
 <details class="card" data-sec="inventory"><summary><span class="t">库存水位</span><span class="s" id="sum-inventory"></span></summary><div class="body">
@@ -311,7 +311,7 @@ function crowdTxt(C){if(!C||C.pct==null)return '';return `<div style="font-size:
 function renderExtra(v){
   {const A=(v.autoShocks||[]).map(x=>`${esc(x.d.slice(5))} ${esc(x.title)}：${esc(x.note)}。`),w=A.filter(Boolean).join('<br>'),el=$('why');el.innerHTML=w;el.style.display=w?'':'none';}
   const bjT=new Date(Date.now()+8*3600e3).toISOString().slice(0,10),cut=new Date(Date.parse(bjT+'T00:00:00Z')+7*864e5).toISOString().slice(0,10);
-  const ch=[];(v.events||[]).filter(e=>e.reactDay&&(e.usDate||e.reactDay)>=bjT&&e.reactDay<=cut).forEach(e=>ch.push(`<span class="ev">${esc(e.reactDay.slice(5))} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':esc(e.name)} · 波动×${e.mult} · 大单拆两半</span>`));
+  const ch=[];(v.events||[]).filter(e=>e.reactDay&&(e.usDate||e.reactDay)>=bjT&&e.reactDay<=cut&&(e.mult>1||e.imp==='high')).forEach(e=>ch.push(e.mult>1?`<span class="ev">${esc(e.reactDay.slice(5))} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':esc(e.name)} · 波动×${e.mult} · 大单拆两半</span>`:`<span>${esc(e.usDate.slice(5))} ${e.type==='CPI'?'CPI':e.type==='PCE'?'核心PCE':esc(e.name)}公布 · 看利率预期</span>`));
   if(v.decide&&v.decide.opp&&v.decide.opp.on)ch.unshift(`<span class="ev">今天易冲高 · 卖单可挂高几元，买单别压价</span>`);
   (v.shocks||[]).filter(x=>x.until>=bjT).forEach(x=>ch.push(`<span>突发：${esc(x.title.split('、')[0])} · 到 ${esc(x.until.slice(5))}</span>`));
   (v.autoShocks||[]).forEach(x=>ch.push(`<span class="ev">${esc(x.title)} · ${esc(x.tip)}</span>`));
@@ -352,10 +352,24 @@ function render(v){
   $('bands').innerHTML=bandHTML(v.band.d5,'5 个交易日',ctr,a.buy.price||a.sell.price)+bandHTML(v.band.d20,'20 个交易日',ctr)+`<div class="muted">历史校准：5 日约 68% 区间实际覆盖 ${v.band.cover.d5}，20 日 ${v.band.cover.d20}。年化波动 ${(v.price.sigma*100).toFixed(0)}%。</div>`;
 
   const sh=(v.shocks||[]).filter(x=>x.until>=new Date(Date.now()+8*3600e3).toISOString().slice(0,10));
-  $('events').innerHTML=sh.map(x=>`<div class="row"><span class="l"><span class="chip blue">突发</span> ${esc(x.title)}<br><span class="muted">${esc(x.note||'')}</span></span><span class="r">${esc(x.date.slice(5))}–${esc(x.until.slice(5))}<br><span class="chip blue">波动 ×${x.mult}</span></span></div>`).join('')+(v.events.length?v.events.map(e=>`<div class="row"><span class="l">${esc(e.name)}<br><span class="muted">${esc(e.usDate)} 美东 · 北京 ${esc(e.bjTime)}</span></span><span class="r">反应看 ${esc((e.reactDay||'').slice(5))}<br>${e.mult>1?`<span class="chip blue">波动 ×${e.mult}</span>`:'<span class="muted">未回测</span>'}</span></div>`).join(''):'<div class="muted">未来 10 个交易日无已登记的重大事件。</div>')
-    +(v.events.some(e=>e.inWindow5&&e.mult>1)?'<div class="why">5 日内有重大事件：大额买卖建议拆两半，事件前一半，反应日后一半。</div>':'');
-  const fed=v.fed;
-  $('fed').innerHTML=fed.meetings&&fed.meetings.length?`<div class="muted">当前目标区间 ${fed.target[0].toFixed(2)}–${fed.target[1].toFixed(2)}%，EFFR ${fed.effr?fed.effr.rate:'—'}%；2 年期美债 ${fed.y2!=null?fed.y2.toFixed(2)+'%':'—'}（${fed.y2chgBp!=null?(fed.y2chgBp>0?'+':'')+fed.y2chgBp.toFixed(0)+'bp':'—'}）</div><table><tr><th>会议</th><th>最可能区间</th><th class="num">概率</th><th class="num">累计</th></tr>${fed.meetings.map(m=>{const top=[...m.dist].sort((x,y)=>y.p-x.p)[0];return `<tr><td>${m.date.slice(2)}</td><td>${top?top.range:'—'}</td><td class="num">${top?(top.p*100).toFixed(0)+'%':'—'}</td><td class="num">${m.cumBp>0?'+':''}${m.cumBp.toFixed(0)}bp</td></tr>`}).join('')}</table><div class="muted">由 CBOT 联邦基金期货按 CME 方法推算，与 FedWatch 同源，可能有几个百分点差异。</div>`:'<div class="muted">暂无数据</div>';
+  const pc=x=>Math.round(x*100);
+  $('events').innerHTML='<div style="font-size:13px;font-weight:600;margin-bottom:2px">未来 10 个交易日</div>'+sh.map(x=>`<div class="row"><span class="l"><span class="chip blue">突发</span> ${esc(x.title)}<br><span class="muted">${esc(x.note||'')}</span></span><span class="r">${esc(x.date.slice(5))}–${esc(x.until.slice(5))}<br><span class="chip blue">波动 ×${x.mult}</span></span></div>`).join('')+(v.events.length?v.events.map(e=>`<div class="row"><span class="l">${esc(e.name)}<br><span class="muted">${esc(e.usDate.slice(5))} 美东 · 北京 ${esc(e.bjTime)}</span></span><span class="r">反应看 ${esc((e.reactDay||'').slice(5))}<br>${e.mult>1?`<span class="chip blue">波动 ×${e.mult} · 拆单</span>`:e.imp==='high'?'<span class="chip gray">重要</span>':'<span class="muted">参考</span>'}</span></div>`).join(''):'<div class="muted">未来 10 个交易日无已登记的重大事件。</div>')
+    +(v.events.some(e=>e.inWindow5&&e.mult>1)?'<div class="why">5 日内有非农或议息：大额买卖建议拆两半，事件前一半，反应日后一半。</div>':'')
+    +'<div class="muted" style="font-size:11px;margin-top:4px">回测（期金 2004–2026、上金所 2018–2026）：只有非农、议息当天波动明显放大，价格地图按倍数放宽；CPI、核心 PCE、小非农当天波动与平时相近，不放宽。每周四 21:30 另有初请失业金，影响较小。</div>';
+  const fed=v.fed,MC=fed.macro,WK=fed.week,RX=fed.reaction;let fh='';
+  const upP=x=>x.dist.filter(d=>d.moveBp>0).reduce((s0,d)=>s0+d.p,0),dnP=x=>x.dist.filter(d=>d.moveBp<0).reduce((s0,d)=>s0+d.p,0);
+  if(fed.meetings&&fed.meetings.length){const m0=fed.meetings[0],u0=upP(m0),d0=dnP(m0),w0=WK&&WK.m.find(x=>x.d===m0.date),far=fed.meetings.find(x=>x.date>='2027-06')||fed.meetings[fed.meetings.length-1];
+    fh+=`<div style="font-size:13px;font-weight:600">市场定价（类似 CME FedWatch）</div><div style="font-size:14px;margin-top:4px">下次议息 ${m0.date.slice(5)}：维持 ${pc(Math.max(0,1-u0-d0))}% · 加息 ${pc(u0)}% · 降息 ${pc(d0)}%${w0?`<span class="muted">（一周前加息 ${pc(w0.up)}%）</span>`:''}</div><div class="muted" style="font-size:12px">到 ${far.date.slice(0,7)} 累计 ${far.cumBp>0?'+':''}${far.cumBp.toFixed(0)}bp（约 ${Math.abs(far.cumBp/25).toFixed(1)} 次${far.cumBp>=0?'加息':'降息'}）· 当前区间 ${fed.target[0].toFixed(2)}–${fed.target[1].toFixed(2)}%${fed.targetNote?` · <span style="color:#a33a24">${esc(fed.targetNote)}</span>`:''}</div>`;}
+  if(RX&&RX.pending)fh+=`<div class="muted" style="margin-top:8px">${esc(RX.name)}（${esc(RX.usDate.slice(5))}）刚公布，市场反应稍后更新。</div>`;
+  else if(RX&&RX.next)fh+=`<div class="why" style="margin-top:8px">${esc(RX.name)}（${esc(RX.usDate.slice(5))}）公布后：<b>${RX.dir}</b> · ${RX.next.d.slice(5)} 议息加息概率 ${pc(RX.next.upB)}% → ${pc(RX.next.upA)}% · 到 ${RX.far.d.slice(0,7)} 累计 ${RX.far.cumB.toFixed(0)} → ${RX.far.cumA.toFixed(0)}bp${RX.y2bp!=null?` · 2 年期 ${RX.y2bp>0?'+':''}${RX.y2bp.toFixed(0)}bp`:''}<br><span class="muted">数据当天金价多与利率预期反向（非农约 7 成），之后历史上没有稳定延续，只作解释。</span></div>`;
+  if(MC){const ar=(a,b)=>a>b+0.04?'↑':a<b-0.04?'↓':'→',wn=x=>(x>=0?'+':'')+(x/10).toFixed(1)+' 万',mo=d=>+d.slice(5,7)+' 月';
+    fh+='<div style="font-size:13px;font-weight:600;margin-top:12px">最新读数</div>';
+    if(MC.nfp)fh+=`<div style="font-size:13px;margin-top:3px">就业 · 非农新增 ${wn(MC.nfp.v)}<span class="muted">（前值 ${wn(MC.nfp.prev)}，近 3 月均 ${wn(MC.nfp.avg3)}）</span>${MC.unrate?` · 失业率 ${MC.unrate.v.toFixed(1)}% ${ar(MC.unrate.v,MC.unrate.prev)}`:''}<span class="muted"> · ${mo(MC.nfp.d)}</span></div>`;
+    const inf=[MC.ccpi?`核心 CPI 同比 ${MC.ccpi.v.toFixed(1)}% ${ar(MC.ccpi.v,MC.ccpi.prev)}<span class="muted">（前 ${MC.ccpi.prev.toFixed(1)}%，${mo(MC.ccpi.d)}）</span>`:'',MC.cpce?`核心 PCE 同比 ${MC.cpce.v.toFixed(1)}% ${ar(MC.cpce.v,MC.cpce.prev)}<span class="muted">（前 ${MC.cpce.prev.toFixed(1)}%，${mo(MC.cpce.d)}）</span>`:''].filter(Boolean);
+    if(inf.length)fh+=`<div style="font-size:13px;margin-top:3px">通胀 · ${inf.join(' · ')}<span class="muted"> · 美联储目标 2%</span></div>`;
+    fh+='<div class="muted" style="font-size:11px;margin-top:2px">就业强、通胀高 → 加息预期升温，对金价偏不利；反之偏有利。</div>';}
+  if(fed.meetings&&fed.meetings.length)fh+=`<details style="margin-top:8px"><summary>各次会议定价 ›</summary><div class="muted" style="margin-top:4px">EFFR ${fed.effr?fed.effr.rate:'—'}%；2 年期美债 ${fed.y2!=null?fed.y2.toFixed(2)+'%':'—'}（${fed.y2chgBp!=null?(fed.y2chgBp>0?'+':'')+fed.y2chgBp.toFixed(0)+'bp':'—'}）</div><table><tr><th>会议</th><th class="num">加息</th><th class="num">降息</th><th>最可能区间</th><th class="num">累计</th></tr>${fed.meetings.map(m=>{const top=[...m.dist].sort((x,y)=>y.p-x.p)[0];return `<tr><td>${m.date.slice(2)}</td><td class="num">${pc(upP(m))}%</td><td class="num">${pc(dnP(m))}%</td><td>${top?top.range+' '+pc(top.p)+'%':'—'}</td><td class="num">${m.cumBp>0?'+':''}${m.cumBp.toFixed(0)}bp</td></tr>`}).join('')}</table><div class="muted">加息 / 降息为相对当前区间的累计概率。由 CBOT 联邦基金期货按 CME 方法推算，与 FedWatch 同源，可能有几个百分点差异。10 月 26–27 日为战略讨论会议，不公布决议。</div></details>`;
+  $('fed').innerHTML=fh||'<div class="muted">暂无数据</div>';
 
   const inv=v.inventory,en=v.entry; $('invLv').textContent=inv.level; $('invLv').className='chip '+(/高/.test(inv.level)?'up':inv.level==='低库存'?'dn':'gray');
   $('invWhy').textContent=inv.why;
@@ -415,7 +429,7 @@ function render(v){
   // ---------- 各项依据的一行摘要 ----------
   $('sum-action').textContent=`买 ${a.buy.price?'挂 '+f1(a.buy.price):buyLbl} · 卖 ${a.sell.price?'挂 '+f1(a.sell.price):sellLbl}`;
   $('sum-band').textContent=`5 日约 68%：${f1(v.band.d5.lo68)}–${f1(v.band.d5.hi68)}`;
-  $('sum-events').textContent=(sh.length?'突发 '+sh[0].title.split('、')[0]+' · ':'')+(v.events.length?v.events.slice(0,2).map(e=>`${String(e.reactDay||e.usDate).slice(5)} ${e.type==='NFP'?'非农':e.type==='FOMC'?'议息':e.name.slice(0,6)}`).join(' · '):'无重大事件');
+  $('sum-events').textContent=(sh.length?'突发 '+sh[0].title.split('、')[0]+' · ':'')+(()=>{const T2={NFP:'非农',CPI:'CPI',PCE:'核心PCE',FOMC:'议息',ADP:'小非农',MINUTES:'纪要'};const ev=v.events.filter(e=>e.imp==='high'||e.mult>1).slice(0,2).map(e=>`${String(e.reactDay||e.usDate).slice(5)} ${T2[e.type]||e.name.slice(0,6)}`);const m0=v.fed&&v.fed.meetings&&v.fed.meetings[0];const u=m0?m0.dist.filter(d=>d.moveBp>0).reduce((s0,d)=>s0+d.p,0):null;return (ev.length?ev.join(' · '):'无重大事件')+(m0?` · ${+m0.date.slice(5,7)}月加息 ${Math.round(u*100)}%`:'')})();
   $('sum-inventory').textContent=`${lv} · ${en.state}（条件 ${en.need.filter(x=>x.ok).length}/2）`;
   $('sum-views').textContent=s?`期货公司 多${s.bull} 震${s.side} 空${s.bear}`:'—';
   $('sum-premium').textContent=pm?`${sg(pm.value)} 元/克 · 近一年 ${(pm.rank*100).toFixed(0)}% 分位`:'—';
