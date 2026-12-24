@@ -235,9 +235,10 @@
     const firstFri = (y, m) => { for (let d = 1; d <= 7; d++) { const dt = new Date(Date.UTC(y, m - 1, d)); if (dt.getUTCDay() === 5) return dt.toISOString().slice(0, 10); } };
     const nextTD = d => tradingDays.find(x => x > d) || null;
     const from = new Date(fromDate + 'T00:00:00Z');
-    for (let k = 0; k < 3; k++) { const dt = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + k, 1)); const d = firstFri(dt.getUTCFullYear(), dt.getUTCMonth() + 1); if (d >= fromDate) out.push({ type: 'NFP', name: '美国非农就业', usDate: d, bjTime: '当晚 21:30（夏令时 20:30）', reactDay: nextTD(d), mult: P.eventMult.NFP }); }
-    for (const d of fomc) if (d >= fromDate) { const bj = new Date(d + 'T00:00:00Z'); bj.setUTCDate(bj.getUTCDate() + 1); const bjd = bj.toISOString().slice(0, 10); out.push({ type: 'FOMC', name: '美联储议息（FOMC）', usDate: d, bjTime: `${bjd} 凌晨 3:00（夏令时 2:00）`, reactDay: tradingDays.find(x => x >= bjd) || bjd, mult: P.eventMult.FOMC }); }
-    for (const e of (extra || [])) if (e.usDate >= fromDate) out.push(Object.assign({ mult: 1, reactDay: e.reactDay || nextTD(e.usDate) }, e));
+    const hasNFP = (extra || []).some(e => e.type === 'NFP'); // 配置里有官方日程时不再按"第一个周五"推算
+    for (let k = 0; k < 3 && !hasNFP; k++) { const dt = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + k, 1)); const d = firstFri(dt.getUTCFullYear(), dt.getUTCMonth() + 1); if (d >= fromDate) out.push({ type: 'NFP', name: '美国非农就业', usDate: d, bjTime: '当晚 21:30（夏令时 20:30）', reactDay: nextTD(d), mult: P.eventMult.NFP, imp: 'high' }); }
+    for (const d of fomc) if (d >= fromDate) { const bj = new Date(d + 'T00:00:00Z'); bj.setUTCDate(bj.getUTCDate() + 1); const bjd = bj.toISOString().slice(0, 10); out.push({ type: 'FOMC', name: '美联储议息（FOMC）', usDate: d, bjTime: `${bjd} 凌晨 3:00（夏令时 2:00）`, reactDay: tradingDays.find(x => x >= bjd) || bjd, mult: P.eventMult.FOMC, imp: 'high' }); }
+    for (const e of (extra || [])) if (e.usDate >= fromDate) out.push(Object.assign({ mult: 1, imp: 'mid', reactDay: e.reactDay || nextTD(e.usDate) }, e));
     return out.sort((a, b) => (a.usDate < b.usDate ? -1 : 1));
   }
 
