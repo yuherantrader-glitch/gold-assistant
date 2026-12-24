@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-24T07:15:56.686Z",
-  "generatedBJ": "12/24 15:15",
+  "generated": "2026-12-24T07:31:04.920Z",
+  "generatedBJ": "12/24 15:31",
   "sgeDate": "2026-12-23",
   "usDate": "2026-12-23",
   "errors": []
@@ -59,14 +59,14 @@
   "gapPct": -5.7756166982922625,
   "sigma": 0.2558209280329705,
   "est": {
-   "price": 785,
+   "price": 786.87,
    "premium": 5.319330658895296,
    "premSrc": "上金所 12-23 收盘",
-   "gcLive": 3669.7,
-   "fxLive": 6.6802,
-   "time": 1798096380000,
+   "gcLive": 3667.1,
+   "fxLive": 6.6801,
+   "time": 1798097340000,
    "src": "sge",
-   "hhmm": "15:13"
+   "hhmm": "15:29"
   }
  },
  "action": {
@@ -119,24 +119,24 @@
  "decide": {
   "wideDay": false,
   "base": {
-   "price": 785,
+   "price": 786.87,
    "src": "sge",
-   "time": 1798096380000
+   "time": 1798097340000
   },
   "trendUp": false,
   "opts": [
    {
     "h": 1,
-    "label": "今天",
-    "deadline": "2026-12-24",
-    "tau": 0.05,
+    "label": "下一交易日",
+    "deadline": "2026-12-25",
+    "tau": 1,
     "mult": 1
    },
    {
     "h": 2,
     "label": "2 天",
-    "deadline": "2026-12-25",
-    "tau": 1.0212958080808079,
+    "deadline": "2026-12-28",
+    "tau": 2,
     "mult": 1
    }
   ],
@@ -145,64 +145,64 @@
     "levels": [
      {
       "p": 784,
-      "prob": 61,
-      "gain": -0.1
+      "prob": 71,
+      "gain": -0.8
      },
      {
-      "p": 783,
-      "prob": 39,
-      "gain": 0
+      "p": 780,
+      "prob": 48,
+      "gain": -0.3
      },
      {
-      "p": 782,
-      "prob": 22,
-      "gain": -0.1
+      "p": 776,
+      "prob": 32,
+      "gain": -0.2
      }
     ],
     "best": null,
     "rec": "now",
-    "waitCost": null
+    "waitCost": 0.8
    },
    "2": {
     "levels": [
      {
-      "p": 781,
-      "prob": 68,
-      "gain": -0.3
+      "p": 782,
+      "prob": 71,
+      "gain": -0.5
      },
      {
-      "p": 778,
+      "p": 777,
       "prob": 52,
-      "gain": 0
+      "gain": -0.1
      },
      {
-      "p": 774,
-      "prob": 31,
+      "p": 771,
+      "prob": 30,
       "gain": -0.3
      }
     ],
     "best": null,
     "rec": "now",
-    "waitCost": null
+    "waitCost": 0.7
    }
   },
   "sell": {
    "1": {
     "levels": [
      {
-      "p": 786,
-      "prob": 64,
+      "p": 791,
+      "prob": 67,
       "gain": 0
      },
      {
-      "p": 787,
-      "prob": 40,
+      "p": 794,
+      "prob": 49,
       "gain": 0.1
      },
      {
-      "p": 788,
-      "prob": 24,
-      "gain": 0.1
+      "p": 798,
+      "prob": 31,
+      "gain": 0.3
      }
     ],
     "best": null,
@@ -212,18 +212,18 @@
    "2": {
     "levels": [
      {
-      "p": 789,
-      "prob": 70,
+      "p": 792,
+      "prob": 72,
       "gain": 0.1
      },
      {
-      "p": 792,
-      "prob": 51,
+      "p": 797,
+      "prob": 50,
       "gain": 0.2
      },
      {
-      "p": 796,
-      "prob": 32,
+      "p": 803,
+      "prob": 29,
       "gain": 0.3
      }
     ],
@@ -244,7 +244,7 @@
    "raw": false,
    "valid": true,
    "usDate": "2026-12-23",
-   "pct": 19,
+   "pct": 20,
    "reasons": [],
    "n": 411,
    "oos": {
