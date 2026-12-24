@@ -415,7 +415,38 @@ async function main() {
   // FedWatch
   const usToday = nyDate.format(new Date());
   const meets = CFG.fed.fomc.filter(d => d >= usToday);
-  const fw = effr && Object.keys(zq).length ? G.fedwatch(zq, meets, CFG.fed.target, effr.rate) : [];
+  // 利率区间核对：实际隔夜利率（EFFR）落在配置区间之外时，按实际区间计算并提示配置待更新
+  let tgt = CFG.fed.target, tgtNote = null;
+  if (effr && Number.isFinite(effr.rate) && (effr.rate < tgt[0] || effr.rate > tgt[1])) { const lo = Math.floor(effr.rate / 0.25) * 0.25; tgt = [lo, lo + 0.25]; tgtNote = `配置区间 ${CFG.fed.target[0].toFixed(2)}–${CFG.fed.target[1].toFixed(2)}% 与实际隔夜利率 ${effr.rate}% 不符，已按 ${tgt[0].toFixed(2)}–${tgt[1].toFixed(2)}% 计算，配置待更新`; errors.push('利率区间配置待更新'); }
+  const fw = effr && Object.keys(zq).length ? G.fedwatch(zq, meets, tgt, effr.rate) : [];
+  // 就业与通胀最新读数（FRED：非农 PAYEMS、失业率 UNRATE、核心 CPI、核心 PCE）
+  const mac = await safe('FRED 就业通胀', async () => { const o = {}; for (const [k, id] of Object.entries({ payems: 'PAYEMS', unrate: 'UNRATE', ccpi: 'CPILFESL', cpce: 'PCEPILFE' })) o[k] = [...(await fredSeries(id, `${new Date().getUTCFullYear() - 3}-01-01`)).entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)); return o; }, null);
+  const macro = (() => {
+    if (!mac) return null;
+    const yoy = a => { const k = a.length; return k >= 14 ? { d: a[k - 1][0], v: (a[k - 1][1] / a[k - 13][1] - 1) * 100, prev: (a[k - 2][1] / a[k - 14][1] - 1) * 100 } : null; };
+    const p = mac.payems, k = p.length, ch = i => p[i][1] - p[i - 1][1], u = mac.unrate;
+    return { nfp: k > 4 ? { d: p[k - 1][0], v: ch(k - 1), prev: ch(k - 2), avg3: (ch(k - 1) + ch(k - 2) + ch(k - 3)) / 3 } : null, unrate: u.length > 1 ? { d: u[u.length - 1][0], v: u[u.length - 1][1], prev: u[u.length - 2][1] } : null, ccpi: yoy(mac.ccpi), cpce: yoy(mac.cpce) };
+  })();
+  // FedWatch 快照（约每小时一份，保留 30 天）：算一周变化和数据公布前后的变化
+  const fwSum = r => ({ d: r.date, up: r.dist.filter(x => x.moveBp > 0).reduce((s0, x) => s0 + x.p, 0), dn: r.dist.filter(x => x.moveBp < 0).reduce((s0, x) => s0 + x.p, 0), cum: r.cumBp });
+  const FW_PATH = path.join(ROOT, 'data/fw_hist.json'); let fwHist = readJ(FW_PATH, []);
+  if (fw.length) { const nowMs = Date.now(); if (!fwHist.length || nowMs - fwHist[fwHist.length - 1].t > 55 * 60e3) { fwHist.push({ t: nowMs, m: fw.slice(0, 6).map(fwSum) }); fwHist = fwHist.filter(x => nowMs - x.t < 30 * 864e5); writeJ(FW_PATH, fwHist); } }
+  const fwBefore = T => { let b = null; for (const x of fwHist) if (x.t <= T && (!b || x.t > b.t)) b = x; return b; };
+  const fwWeek = (() => { const w = fwBefore(Date.now() - 7 * 864e5); return w && Date.now() - w.t < 9 * 864e5 ? w : null; })();
+  const etMs = (d, hm) => { const g = Date.parse(`${d}T${hm}:00Z`); return g + (Date.parse(new Date(g).toLocaleString('en-US', { timeZone: 'UTC' })) - Date.parse(new Date(g).toLocaleString('en-US', { timeZone: 'America/New_York' }))); };
+  const relT = { NFP: '08:30', CPI: '08:30', PCE: '08:30', ADP: '08:15', FOMC: '14:00' };
+  const pastEv = [...(CFG.events_extra || []), ...CFG.fed.fomc.map(d => ({ type: 'FOMC', name: '美联储议息', usDate: d }))].filter(e => relT[e.type]).map(e => ({ ...e, T: etMs(e.usDate, relT[e.type]) })).filter(e => e.T < Date.now() && Date.now() - e.T < 5 * 864e5).sort((a, b) => b.T - a.T);
+  const reaction = (() => {
+    const e = pastEv[0]; if (!e) return null;
+    const b = fwBefore(e.T - 60e3), a = fwHist.length ? fwHist[fwHist.length - 1] : null;
+    if (!b || !a || !b.m.length || !a.m.length) return null; // 公布前没有快照（刚上线时）不显示
+    if (a.t < e.T + 20 * 60e3) return { type: e.type, name: e.name, usDate: e.usDate, pending: true };
+    const mb = b.m[0], ma = a.m.find(x => x.d === mb.d) || a.m[0], kb = b.m.find(x => x.d >= '2027-06') || b.m[b.m.length - 1], ka = a.m.find(x => x.d === kb.d) || a.m[a.m.length - 1];
+    const yv = tNom.filter(r => Number.isFinite(r.y2) && r.y2 > 0), iy = yv.findIndex(r => r.d === e.usDate), y2bp = iy > 0 ? (yv[iy].y2 - yv[iy - 1].y2) * 100 : null;
+    const dCum = ka.cum - kb.cum, dNext = ((ma.up - ma.dn) - (mb.up - mb.dn)) * 25, hawk = Math.max(dCum, dNext), dove = Math.min(dCum, dNext);
+    const dir = hawk >= 5 || (y2bp != null && y2bp >= 6) ? '偏鹰' : dove <= -5 || (y2bp != null && y2bp <= -6) ? '偏鸽' : '中性';
+    return { type: e.type, name: e.name, usDate: e.usDate, dir, next: { d: mb.d, upB: mb.up, upA: ma.up, dnB: mb.dn, dnA: ma.dn }, far: { d: kb.d, cumB: kb.cum, cumA: ka.cum }, y2bp };
+  })();
   const tNomV = tNom.filter(r => Number.isFinite(r.y2) && r.y2 > 0);
   const nomLast = tNomV[tNomV.length - 1], nomPrev = tNomV[tNomV.length - 2];
 
@@ -630,7 +661,7 @@ async function main() {
     band: { d5: bd5, d20: bd20, cover: G.STATS.bandCover, center: gap ? 'est' : 'close' },
     shocks, autoShocks, cb: CFG.cb || null, decide,
     events: evAll.filter(e => (e.reactDay || e.usDate) <= fut[9]).map(e => ({ ...e, inWindow5: fut.slice(0, 5).includes(e.reactDay) })),
-    fed: { target: CFG.fed.target, effr, y2: nomLast?.y2, y2chgBp: nomLast && nomPrev ? (nomLast.y2 - nomPrev.y2) * 100 : null, m3: nomLast?.m3, meetings: fw.slice(0, 6) },
+    fed: { target: tgt, targetNote: tgtNote, macro, week: fwWeek ? { t: fwWeek.t, m: fwWeek.m } : null, reaction, effr, y2: nomLast?.y2, y2chgBp: nomLast && nomPrev ? (nomLast.y2 - nomPrev.y2) * 100 : null, m3: nomLast?.m3, meetings: fw.slice(0, 6) },
     entry, steps: { d: stD[n - 1], w: stepW, names: G.STEP_NAMES },
     inventory: inv, crowd, sentiment: senti, views: CFG.views, attribution: attrib, premium,
     history: sge.slice(-130).map((x, i, a) => ({ d: x.d, c: x.c, m50: ma50[n - a.length + i] })),
@@ -658,8 +689,13 @@ async function main() {
   st.reminded = st.reminded || {}; st.done = st.done || {};
   for (const e of evAll) {
     const key = e.type + e.usDate; const idx = fut.indexOf(e.reactDay);
-    if (!st.reminded[key] && idx >= 0 && idx <= 2) { st.reminded[key] = 1; msgs.push([`事件提醒：${e.name}`, `${e.usDate}（美东）公布，北京时间${e.bjTime}；上金所反应看 ${e.reactDay}，当日波动约平时的 ${e.mult} 倍。大额买卖拆两半：事件前一半，反应后一半。`]); }
-    if (!st.done[key] && e.reactDay === last.d) { st.done[key] = 1; msgs.push([`事件结果：${e.name}`, `${e.name}已公布，${y2txt()}。事件后方向历史上无稳定延续，按上面的做法操作。`]); }
+    if (!st.reminded[key] && idx >= 0 && idx <= 2 && e.mult > 1) { st.reminded[key] = 1; msgs.push([`事件提醒：${e.name}`, `${e.usDate}（美东）公布，北京时间${e.bjTime}；上金所反应看 ${e.reactDay}，当日波动约平时的 ${e.mult} 倍。大额买卖拆两半：事件前一半，反应后一半。`]); }
+    // 事件结果改为公布后的"数据解读"推送（见循环后）
+  }
+  st.reacted = st.reacted || {};
+  if (reaction && !reaction.pending && reaction.dir && ['NFP', 'CPI', 'PCE', 'FOMC'].includes(reaction.type)) {
+    const k = reaction.type + reaction.usDate, R = reaction, pc = x => Math.round(x * 100);
+    if (!st.reacted[k]) { st.reacted[k] = 1; msgs.push([`数据解读：${R.name}${R.dir}`, `${R.name}（${R.usDate} 美东）公布后，市场${R.dir === '偏鹰' ? '加息预期升温' : R.dir === '偏鸽' ? '加息预期降温' : '预期变化不大'}：${R.next.d.slice(5)} 议息加息概率 ${pc(R.next.upB)}% → ${pc(R.next.upA)}%，到 ${R.far.d.slice(0, 7)} 累计 ${R.far.cumB.toFixed(0)} → ${R.far.cumA.toFixed(0)}bp${R.y2bp != null ? `，2 年期美债 ${R.y2bp > 0 ? '+' : ''}${R.y2bp.toFixed(0)}bp` : ''}。数据当天金价多与利率预期反向，之后历史上没有稳定延续，只作解释。`]); }
   }
   st.shockSeen = st.shockSeen || {};
   st.autoSeen = st.autoSeen || {}; const lastAuto = autoShocks.length ? autoShocks[autoShocks.length - 1].d : null;
