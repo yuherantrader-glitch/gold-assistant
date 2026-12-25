@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-25T03:30:47.125Z",
-  "generatedBJ": "12/25 11:30",
+  "generated": "2026-12-25T03:45:37.833Z",
+  "generatedBJ": "12/25 11:45",
   "sgeDate": "2026-12-24",
   "usDate": "2026-12-24",
   "errors": []
@@ -59,14 +59,14 @@
   "gapPct": -4.683224203780567,
   "sigma": 0.25518026617866246,
   "est": {
-   "price": 780.8,
+   "price": 781,
    "premium": 7.70742715703625,
    "premSrc": "午盘基准价",
    "gcLive": 3646.7,
-   "fxLive": 6.6809,
-   "time": 1798169280000,
+   "fxLive": 6.681,
+   "time": 1798170180000,
    "src": "sge",
-   "hhmm": "11:28"
+   "hhmm": "11:43"
   }
  },
  "action": {
@@ -119,9 +119,9 @@
  "decide": {
   "wideDay": false,
   "base": {
-   "price": 780.8,
+   "price": 781,
    "src": "sge",
-   "time": 1798169280000
+   "time": 1798170180000
   },
   "trendUp": false,
   "opts": [
@@ -145,18 +145,18 @@
     "levels": [
      {
       "p": 779,
-      "prob": 61,
+      "prob": 58,
       "gain": -0.2
      },
      {
       "p": 778,
-      "prob": 47,
+      "prob": 45,
       "gain": -0.1
      },
      {
-      "p": 776,
-      "prob": 27,
-      "gain": -0.2
+      "p": 777,
+      "prob": 35,
+      "gain": 0
      }
     ],
     "best": null,
@@ -167,17 +167,17 @@
     "levels": [
      {
       "p": 777,
-      "prob": 70,
+      "prob": 68,
       "gain": -0.2
      },
      {
-      "p": 773,
-      "prob": 47,
-      "gain": -0.1
+      "p": 774,
+      "prob": 53,
+      "gain": 0
      },
      {
-      "p": 769,
-      "prob": 28,
+      "p": 770,
+      "prob": 31,
       "gain": -0.2
      }
     ],
@@ -190,19 +190,19 @@
    "1": {
     "levels": [
      {
-      "p": 782,
-      "prob": 76,
+      "p": 783,
+      "prob": 60,
       "gain": 0
      },
      {
       "p": 784,
-      "prob": 46,
+      "prob": 48,
       "gain": 0.1
      },
      {
-      "p": 785,
-      "prob": 32,
-      "gain": 0.1
+      "p": 786,
+      "prob": 26,
+      "gain": 0.2
      }
     ],
     "best": null,
@@ -213,17 +213,17 @@
     "levels": [
      {
       "p": 785,
-      "prob": 69,
+      "prob": 70,
       "gain": 0.1
      },
      {
       "p": 788,
-      "prob": 50,
-      "gain": 0.2
+      "prob": 52,
+      "gain": 0.3
      },
      {
       "p": 792,
-      "prob": 31,
+      "prob": 32,
       "gain": 0.2
      }
     ],
@@ -244,7 +244,7 @@
    "raw": false,
    "valid": true,
    "usDate": "2026-12-24",
-   "pct": 18,
+   "pct": 19,
    "reasons": [
     "风险偏好：加密货币上涨"
    ],
