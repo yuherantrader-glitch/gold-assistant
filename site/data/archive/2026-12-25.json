@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-25T23:57:59.564Z",
-  "generatedBJ": "12/26 07:57",
+  "generated": "2026-12-26T01:00:54.903Z",
+  "generatedBJ": "12/26 09:00",
   "sgeDate": "2026-12-25",
   "usDate": "2026-12-24",
   "errors": []
@@ -241,7 +241,7 @@
    "raw": false,
    "valid": true,
    "usDate": "2026-12-24",
-   "pct": 12,
+   "pct": 10,
    "reasons": [],
    "n": 411,
    "oos": {
@@ -863,9 +863,9 @@
   "cny": {
    "totalPct": -0.4260645286012459,
    "usdGoldPct": 0.7735397971938626,
-   "fxPct": -0.5068640253357287,
-   "premiumPct": -0.6927403004593798,
-   "premiumYuan": 0.07985371476650016,
+   "fxPct": 0,
+   "premiumPct": -1.1996043257951086,
+   "premiumYuan": -3.8947497819775663,
    "premiumNote": "溢价按期金换算，含期现基差与上金所/美盘收盘时差，近似值"
   },
   "usd": {
