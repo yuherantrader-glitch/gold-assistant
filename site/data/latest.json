@@ -1,7 +1,7 @@
 {
  "asof": {
-  "generated": "2026-12-26T03:16:43.635Z",
-  "generatedBJ": "12/26 11:16",
+  "generated": "2026-12-26T03:30:46.875Z",
+  "generatedBJ": "12/26 11:30",
   "sgeDate": "2026-12-25",
   "usDate": "2026-12-24",
   "errors": []
@@ -66,7 +66,7 @@
    "fxLive": 6.6713,
    "time": 1798396198000,
    "src": "sge",
-   "hhmm": "11:14"
+   "hhmm": "11:28"
   }
  },
  "action": {
