@@ -5,7 +5,7 @@
   "PCE2026-12-23": 1
  },
  "done": {},
- "sgeDate": "2026-12-29",
+ "sgeDate": "2026-12-30",
  "trendUp": false,
  "entryState": "准备补库",
  "rateBase": {
@@ -31,9 +31,9 @@
   "y2": 4.86
  },
  "limits": {
-  "buy": 765.4,
+  "buy": 752,
   "sell": null,
-  "from": "2026-12-29"
+  "from": "2026-12-30"
  },
  "shockSeen": {
   "2026-12-03加密货币暴跌、避险买盘": 1
